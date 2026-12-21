@@ -73,8 +73,7 @@ def collapse_to_med(labels: list[list[str]]) -> list[list[str]]:
     different types (B-DISO I-CHEM): collapsing can MERGE it into one correct
     MED span. Is that fair? Discuss in the report.
     """
-    # TODO
-    raise NotImplementedError
+    return [[l[0] + "-MED" if l != "O" else "O" for l in seq] for seq in labels]
 
 
 def train_frequency(sentences: list[dict]) -> dict[str, int]:

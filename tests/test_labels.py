@@ -19,6 +19,8 @@ def test_convert_does_not_mutate_input():
     """The original sentence dicts are unchanged after convert()."""
 
 
-@pytest.mark.skip(reason="TODO")
 def test_collapse_to_med_mixed_types():
     """B-DISO I-CHEM -> B-MED I-MED. Write down why this matters for Z2."""
+    original_labels = [["B-DISO"], ["I-CHEM"]]
+    expected = [["B-MED"], ["I-MED"]]
+    assert labels.collapse_to_med(original_labels) == expected
