@@ -123,6 +123,7 @@ def download(data_dir: str | Path) -> dict[str, Path]:
     Skips files that already exist, so re-running a notebook is cheap.
     """
     import urllib.request
+    import tempfile
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     paths = {}
@@ -130,8 +131,16 @@ def download(data_dir: str | Path) -> dict[str, Path]:
         path = data_dir / filename
         if not path.exists():
             url = f"{URL}/{filename}"
+            temp_path = tempfile.mktemp(dir=data_dir)
             print(f"Downloading {url} to {path}...")
-            urllib.request.urlretrieve(url, path)
+            try:
+                urllib.request.urlretrieve(url, temp_path)
+                temp_path = Path(temp_path)
+                temp_path.rename(path)
+            except Exception:
+                if Path(temp_path).exists():
+                    Path(temp_path).unlink()
+                raise
         paths[key] = path
     return paths
 
@@ -195,7 +204,7 @@ def corpus_stats(splits: dict[str, list[dict]]) -> "pandas.DataFrame":
     rows = []
     for split, sentences in splits.items():
         pmids = {s["pmid"] for s in sentences}
-        mentions = sum(sum(1 for l in s["labels"] if l != "O") for s in sentences)
+        mentions = sum(sum(1 for l in s["labels"] if l.startswith("B-")) for s in sentences)
         tokens = sum(len(s["tokens"]) for s in sentences)
         lens = [len(s["tokens"]) for s in sentences]
         rows.append({
