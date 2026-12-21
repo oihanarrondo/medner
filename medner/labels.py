@@ -35,7 +35,7 @@ def load_semgroups(path: str | Path) -> dict[str, str]:
 
 def split_label(label: str) -> tuple[str, str | None]:
     """"B-T047" -> ("B", "T047"); "O" -> ("O", None)."""
-    return label.split("-", 1) if label != "O" else ("O", None)
+    return tuple(label.split("-", 1)) if label != "O" else ("O", None)
     
 
 
