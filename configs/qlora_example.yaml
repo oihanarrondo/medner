@@ -1,0 +1,20 @@
+kind: qlora
+name: qlora_example       # TODO
+level: X-qlora
+label_set: med            # same label set as the prompting run you compare with
+seed: 42
+model_name: TODO          # SAME model as prompting; 1-3B recommended on T4
+load_in_4bit: true
+k_shot: 0
+group_description: examples
+test_abstracts: 150
+max_new_tokens: 256
+train_sentences: 4000
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+learning_rate: 2.0e-4
+num_epochs: 1
+batch_size: 4
+gradient_accumulation_steps: 4
+notes: ""

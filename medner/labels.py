@@ -1,0 +1,86 @@
+"""Label sets and the mappings between them.
+
+The corpus labels are UMLS semantic type ids (B-T047, I-T116, ...).
+Every experiment converts them on the fly with ``convert``; the cached data
+on Drive always keeps the original types, so nothing is ever lost.
+
+    type   (G3)  127 types + UnknownType    B-T047
+    group  (G2)  UMLS semantic groups        B-DISO
+    med    (G1)  single class                B-MED
+    group6       DISO/CHEM/PROC/LIVB/PHYS/ANAT, rest -> O (Z3 restricted eval)
+
+SemGroups.txt (McCray et al., 2001) gives type -> group, one line per type:
+    GROUP_ABBR|Group Name|TUI|Type Name
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+SEMGROUPS_URL = "https://lhncbc.nlm.nih.gov/ii/tools/MetaMap/Docs/SemGroups.txt"
+# TODO: check the URL; if Colab can't reach it, commit the file under data/ in the repo
+#       (it is small and public) and point load_semgroups at that copy.
+
+SIX_GROUPS = ("DISO", "CHEM", "PROC", "LIVB", "PHYS", "ANAT")
+
+
+def load_semgroups(path: str | Path) -> dict[str, str]:
+    """Return {TUI: group abbreviation}, e.g. {"T047": "DISO"}.
+
+    Decide (and write in the report) what to do with "UnknownType", which is
+    not in SemGroups.txt.
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def split_label(label: str) -> tuple[str, str | None]:
+    """"B-T047" -> ("B", "T047"); "O" -> ("O", None)."""
+    # TODO
+    raise NotImplementedError
+
+
+def convert_label(label: str, label_set: str, type2group: dict[str, str]) -> str:
+    """Map ONE original BIO label to ``label_set`` (med / group / type / group6).
+
+    Keeps the B-/I- prefix. For group6, labels outside SIX_GROUPS become "O".
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def convert(sentences: list[dict], label_set: str, type2group: dict[str, str]) -> list[dict]:
+    """Return NEW sentence dicts with converted labels (never mutate the input:
+    the same cached data feeds several label sets in one notebook)."""
+    # TODO
+    raise NotImplementedError
+
+
+def label_list(sentences: list[dict]) -> list[str]:
+    """Sorted list of every label in ``sentences`` ("O" included).
+
+    Build it from train + dev + test together, as in the lab: a label that only
+    appears in test must still have an id.
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def collapse_to_med(labels: list[list[str]]) -> list[list[str]]:
+    """Map any predicted/gold label sequence to B-MED/I-MED/O.
+
+    Z2 question "collapsed evaluation": G2 and G3 predictions collapsed to MED
+    and compared with G1. Note what happens to a span whose tokens got
+    different types (B-DISO I-CHEM): collapsing can MERGE it into one correct
+    MED span. Is that fair? Discuss in the report.
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def train_frequency(sentences: list[dict]) -> dict[str, int]:
+    """Number of mentions (B- tags) per class in the training set.
+
+    Used for the long-tail plot (per-class F1 vs train frequency).
+    """
+    # TODO
+    raise NotImplementedError
