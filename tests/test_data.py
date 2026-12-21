@@ -1,6 +1,8 @@
 """Tests for medner.data functions implemented below ``# Ours``."""
 import json
 
+import pytest
+
 from medner import data
 
 
@@ -50,6 +52,22 @@ def test_download_skips_existing_and_downloads_missing(tmp_path, monkeypatch):
     assert existing.read_bytes() == b"keep-me"
     assert paths["train"].read_bytes() == b"downloaded"
     assert [url for url, _ in calls] == [f"{data.URL}/train.txt"]
+
+
+def test_download_removes_partial_file_and_propagates_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "FILES", {"train": "train.txt"})
+
+    def failing_urlretrieve(url, path):
+        with open(path, "wb") as f:
+            f.write(b"partial")
+        raise OSError("download interrupted")
+
+    monkeypatch.setattr("urllib.request.urlretrieve", failing_urlretrieve)
+
+    with pytest.raises(OSError, match="download interrupted"):
+        data.download(tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_load_splits_reads_cache_without_downloading(tmp_path, monkeypatch):

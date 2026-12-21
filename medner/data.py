@@ -123,7 +123,6 @@ def download(data_dir: str | Path) -> dict[str, Path]:
     Skips files that already exist, so re-running a notebook is cheap.
     """
     import urllib.request
-    import tempfile
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     paths = {}
@@ -131,15 +130,14 @@ def download(data_dir: str | Path) -> dict[str, Path]:
         path = data_dir / filename
         if not path.exists():
             url = f"{URL}/{filename}"
-            temp_path = tempfile.mktemp(dir=data_dir)
+            temp_path = path.with_name(path.name + ".part")
             print(f"Downloading {url} to {path}...")
             try:
                 urllib.request.urlretrieve(url, temp_path)
-                temp_path = Path(temp_path)
                 temp_path.rename(path)
             except Exception:
-                if Path(temp_path).exists():
-                    Path(temp_path).unlink()
+                if temp_path.exists():
+                    temp_path.unlink()
                 raise
         paths[key] = path
     return paths
