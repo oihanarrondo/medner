@@ -1,0 +1,14 @@
+# Colab already ships torch, transformers, datasets, numpy, pandas, matplotlib.
+# TODO: once 01_z1 runs end to end, pin every line here to the exact versions
+#       that runs.log_environment() recorded (README asks for versions).
+transformers
+datasets
+accelerate
+evaluate
+seqeval
+pyyaml
+# Z3 + explorations
+bitsandbytes
+peft
+trl
+sentence-transformers

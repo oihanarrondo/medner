@@ -1,0 +1,162 @@
+"""Experiment bookkeeping: configs, seeds, run folders and saved results.
+
+Every experiment is described by one YAML file in ``configs/``. Running it
+creates ``<RUNS_ROOT>/<config.name>/`` on Drive containing:
+
+    config.yaml           exact copy of the config that produced the run
+    environment.json      library versions, GPU name, date
+    dev_metrics.json      written by evaluate.evaluate_dev
+    test_metrics.json     written ONCE by evaluate.evaluate_test
+    dev_predictions.jsonl / test_predictions.jsonl
+    llm_raw.jsonl         (LLM runs only) every raw generation, untouched
+
+Notebooks never hand Python objects to each other; they only read and write
+these folders. That is what lets any notebook restart after Colab drops the
+GPU, and lets 06_results rebuild every table from disk.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+LabelSet = Literal["med", "group", "type", "group6"]
+"""med = single MED class (G1, Z1), group = UMLS semantic groups (G2),
+type = all semantic types (G3), group6 = DISO/CHEM/PROC/LIVB/PHYS/ANAT only,
+everything else O (the restricted Z3 evaluation)."""
+
+
+@dataclass
+class BaseConfig:
+    """Fields shared by every experiment."""
+
+    name: str                      # unique; also the run folder name
+    level: str                     # "Z1", "Z2", "Z3", "X-hybrid", "X-qlora"
+    label_set: LabelSet
+    seed: int = 42
+    notes: str = ""                # free text: why this run exists
+
+
+@dataclass
+class EncoderConfig(BaseConfig):
+    """Fine-tuning a token-classification encoder (Z1, Z2, Z3 baseline)."""
+
+    model_name: str = ""           # Hugging Face id
+    learning_rate: float = 3e-5
+    num_epochs: int = 3
+    batch_size: int = 16
+    gradient_accumulation_steps: int = 1
+    max_length: int = 256          # longest sentence is 188 words; check subtokens!
+    warmup_ratio: float = 0.0
+    weight_decay: float = 0.0
+    fp16: bool = True              # T4 supports fp16, not bf16
+
+
+@dataclass
+class LLMConfig(BaseConfig):
+    """Prompting a generative model (Z3) or using it in the hybrid system."""
+
+    model_name: str = ""
+    load_in_4bit: bool = True
+    k_shot: int = 0                              # 0, 1, 3, 5
+    shot_selection: Literal["random", "similar"] = "random"
+    group_description: Literal["name", "types", "definitions", "examples"] = "examples"
+    test_abstracts: int = 150                    # first N test abstracts (brief)
+    max_new_tokens: int = 256
+    # temperature is not a field on purpose: the brief fixes it at 0 (greedy).
+
+
+@dataclass
+class QLoRAConfig(LLMConfig):
+    """Fine-tuning the same LLM with QLoRA (exploration)."""
+
+    train_sentences: int = 4000                  # brief suggests 3,000-5,000
+    lora_r: int = 16
+    lora_alpha: int = 32
+    lora_dropout: float = 0.05
+    learning_rate: float = 2e-4
+    num_epochs: int = 1
+    batch_size: int = 4
+    gradient_accumulation_steps: int = 4
+
+
+def load_config(path: str | Path) -> BaseConfig:
+    """Read a YAML config and return the matching dataclass.
+
+    The YAML must have a ``kind`` key: ``encoder``, ``llm`` or ``qlora``.
+    Unknown keys should raise an error rather than be silently ignored
+    (a typo like ``learnig_rate`` must not fall back to the default).
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def set_seed(seed: int) -> None:
+    """Seed Python, NumPy and PyTorch (CPU + CUDA).
+
+    Call it BEFORE building the model: the classification head is randomly
+    initialised, so seeding after from_pretrained is too late.
+    """
+    # TODO (transformers.set_seed does most of this; know what it covers)
+    raise NotImplementedError
+
+
+def run_dir(config: BaseConfig, runs_root: str | Path) -> Path:
+    """Create (if needed) and return ``runs_root / config.name``.
+
+    On creation, write config.yaml and environment.json. If the folder
+    already exists with a DIFFERENT config.yaml, raise: two experiments must
+    never share a name.
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def log_environment() -> dict[str, Any]:
+    """Return library versions (torch, transformers, datasets, seqeval, peft,
+    bitsandbytes), Python version, GPU name and the current date.
+
+    The README's versions table is filled from these files.
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def save_json(obj: Any, path: str | Path) -> None:
+    """Write ``obj`` as pretty-printed UTF-8 JSON."""
+    # TODO
+    raise NotImplementedError
+
+
+def load_json(path: str | Path) -> Any:
+    """Read a JSON file written by save_json."""
+    # TODO
+    raise NotImplementedError
+
+
+def save_predictions(
+    sentences: list[dict], predictions: list[list[str]], path: str | Path
+) -> None:
+    """Write one JSON line per sentence: pmid, tokens, gold labels, predicted labels.
+
+    Keeping gold and prediction side by side is what makes error analysis in
+    later notebooks possible without re-running the model.
+    """
+    # TODO
+    raise NotImplementedError
+
+
+def load_predictions(path: str | Path) -> list[dict]:
+    """Read a file written by save_predictions."""
+    # TODO
+    raise NotImplementedError
+
+
+def collect_results(runs_root: str | Path, split: str = "test") -> "pandas.DataFrame":
+    """One row per run: name, level, label_set, model, seed, P, R, F1.
+
+    Used by 06_results to build the report tables. Runs with several seeds
+    are aggregated later (evaluate.mean_std), not here.
+    """
+    # TODO
+    raise NotImplementedError

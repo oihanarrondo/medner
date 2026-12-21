@@ -1,0 +1,12 @@
+kind: encoder
+name: z2_example          # TODO e.g. z2_biomedbert_group
+level: Z2
+label_set: group          # group (G2) or type (G3)
+seed: 42
+model_name: TODO          # best Z1 model
+learning_rate: 3.0e-5     # best Z1 learning rate (say in the report that it was not re-tuned, or re-tune on dev)
+num_epochs: 3
+batch_size: 16
+max_length: 256
+fp16: true
+notes: ""
