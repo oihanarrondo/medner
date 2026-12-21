@@ -122,8 +122,18 @@ def download(data_dir: str | Path) -> dict[str, Path]:
     Returns {"corpus": path, "train": path, "dev": path, "test": path}.
     Skips files that already exist, so re-running a notebook is cheap.
     """
-    # TODO (urllib.request or requests; no `!wget`, so it also works outside Colab)
-    raise NotImplementedError
+    import urllib.request
+    data_dir = Path(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    paths = {}
+    for key, filename in FILES.items():
+        path = data_dir / filename
+        if not path.exists():
+            url = f"{URL}/{filename}"
+            print(f"Downloading {url} to {path}...")
+            urllib.request.urlretrieve(url, path)
+        paths[key] = path
+    return paths
 
 
 def load_splits(data_dir: str | Path) -> dict[str, list[dict]]:
@@ -133,8 +143,22 @@ def load_splits(data_dir: str | Path) -> dict[str, list[dict]]:
     ``data_dir/medmentions_bio.json``. Later calls just read the cache.
     Sanity check against the brief's table (36,980 / 12,093 / 12,302 sentences).
     """
-    # TODO
-    raise NotImplementedError
+    import json
+    data_dir = Path(data_dir)
+    cache_path = data_dir / "medmentions_bio.json"
+    if cache_path.exists():
+        with open(cache_path) as f:
+            splits = json.load(f)
+    else:
+        paths = download(data_dir)
+        pmid_fitxategiak = {k: paths[k] for k in ("train", "dev", "test")}
+        splits = kargatu_medmentions(paths["corpus"], pmid_fitxategiak)
+        with open(cache_path, "w") as f:
+            json.dump(splits, f, indent=2)
+    assert len(splits["train"]) == 36980
+    assert len(splits["dev"]) == 12093
+    assert len(splits["test"]) == 12302
+    return splits
 
 
 def first_abstracts(sentences: list[dict], n: int) -> list[dict]:
@@ -143,14 +167,23 @@ def first_abstracts(sentences: list[dict], n: int) -> list[dict]:
     Z3 rule: LLMs AND the encoder baseline are evaluated on the first 150
     test abstracts, so both must use this same function.
     """
-    # TODO
-    raise NotImplementedError
+    pmids = set()
+    first = []
+    for s in sentences:
+        if s["pmid"] not in pmids:
+            pmids.add(s["pmid"])
+            if len(pmids) > n:
+                break
+        first.append(s)
+    return first
 
 
 def group_by_pmid(sentences: list[dict]) -> dict[str, list[dict]]:
     """Map pmid -> its sentences in order (for whole-abstract prompting)."""
-    # TODO
-    raise NotImplementedError
+    by_pmid = {}
+    for s in sentences:
+        by_pmid.setdefault(s["pmid"], []).append(s)
+    return by_pmid
 
 
 def corpus_stats(splits: dict[str, list[dict]]) -> "pandas.DataFrame":
@@ -158,5 +191,20 @@ def corpus_stats(splits: dict[str, list[dict]]) -> "pandas.DataFrame":
 
     Table for the Data section of the report.
     """
-    # TODO
-    raise NotImplementedError
+    import pandas as pd
+    rows = []
+    for split, sentences in splits.items():
+        pmids = {s["pmid"] for s in sentences}
+        mentions = sum(sum(1 for l in s["labels"] if l != "O") for s in sentences)
+        tokens = sum(len(s["tokens"]) for s in sentences)
+        lens = [len(s["tokens"]) for s in sentences]
+        rows.append({
+            "split": split,
+            "abstracts": len(pmids),
+            "sentences": len(sentences),
+            "mentions": mentions,
+            "tokens": tokens,
+            "mean_len": round(sum(lens) / len(lens), 1),
+            "max_len": max(lens),
+        })
+    return pd.DataFrame(rows).set_index("split")
