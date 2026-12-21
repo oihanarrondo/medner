@@ -18,7 +18,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas
+
 
 LabelSet = Literal["med", "group", "type", "group6"]
 """med = single MED class (G1, Z1), group = UMLS semantic groups (G2),
@@ -87,8 +91,19 @@ def load_config(path: str | Path) -> BaseConfig:
     Unknown keys should raise an error rather than be silently ignored
     (a typo like ``learnig_rate`` must not fall back to the default).
     """
-    # TODO
-    raise NotImplementedError
+    import yaml
+    with open(path, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    
+    kind = data.pop("kind", None)
+    if kind == "encoder":
+        return EncoderConfig(**data)
+    elif kind == "llm":
+        return LLMConfig(**data)
+    elif kind == "qlora":
+        return QLoRAConfig(**data)
+    else:
+        raise ValueError(f"Unknown config kind: {kind}")
 
 
 def set_seed(seed: int) -> None:
@@ -97,8 +112,17 @@ def set_seed(seed: int) -> None:
     Call it BEFORE building the model: the classification head is randomly
     initialised, so seeding after from_pretrained is too late.
     """
-    # TODO (transformers.set_seed does most of this; know what it covers)
-    raise NotImplementedError
+    import random
+    import numpy as np
+    import torch
+    import transformers
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    transformers.set_seed(seed)
 
 
 def run_dir(config: BaseConfig, runs_root: str | Path) -> Path:
@@ -108,8 +132,28 @@ def run_dir(config: BaseConfig, runs_root: str | Path) -> Path:
     already exists with a DIFFERENT config.yaml, raise: two experiments must
     never share a name.
     """
-    # TODO
-    raise NotImplementedError
+    run_path = Path(runs_root) / config.name
+    if run_path.exists():
+        existing_config_path = run_path / "config.yaml"
+        if not existing_config_path.exists():
+            raise ValueError(f"Run folder {run_path} exists but contains no config.yaml.")
+        existing_config = load_config(existing_config_path)
+        if existing_config != config:
+            raise ValueError(f"Run folder {run_path} already exists with a different config.")
+    else:
+        run_path.mkdir(parents=True, exist_ok=False)
+        save_json(log_environment(), run_path / "environment.json")
+
+        kind = (
+            "qlora" if isinstance(config, QLoRAConfig)
+            else "llm" if isinstance(config, LLMConfig)
+            else "encoder"
+        )
+        config_data = {"kind": kind, **config.__dict__}
+        import yaml
+        with open(run_path / "config.yaml", "w", encoding="utf-8") as f:
+            yaml.safe_dump(config_data, f, sort_keys=False, allow_unicode=True)
+    return run_path
 
 
 def log_environment() -> dict[str, Any]:
@@ -118,20 +162,41 @@ def log_environment() -> dict[str, Any]:
 
     The README's versions table is filled from these files.
     """
-    # TODO
-    raise NotImplementedError
+    import datetime
+    import platform
+    from importlib.metadata import PackageNotFoundError, version
+    import torch
+
+    try:
+        bnb_version = version("bitsandbytes")
+    except PackageNotFoundError:
+        bnb_version = None
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+    return {
+        "python": platform.python_version(),
+        "torch": version("torch"),
+        "transformers": version("transformers"),
+        "datasets": version("datasets"),
+        "seqeval": version("seqeval"),
+        "peft": version("peft"),
+        "bitsandbytes": bnb_version,
+        "gpu_name": gpu_name,
+        "date": datetime.datetime.now().isoformat(),
+    }
 
 
 def save_json(obj: Any, path: str | Path) -> None:
     """Write ``obj`` as pretty-printed UTF-8 JSON."""
-    # TODO
-    raise NotImplementedError
+    import json
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=2, ensure_ascii=False)
 
 
 def load_json(path: str | Path) -> Any:
     """Read a JSON file written by save_json."""
-    # TODO
-    raise NotImplementedError
+    import json
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 def save_predictions(
@@ -142,14 +207,30 @@ def save_predictions(
     Keeping gold and prediction side by side is what makes error analysis in
     later notebooks possible without re-running the model.
     """
-    # TODO
-    raise NotImplementedError
+    import json
+    if len(sentences) != len(predictions):
+        raise ValueError("sentences and predictions must contain the same number of items")
+    if any(len(sent["labels"]) != len(pred) for sent, pred in zip(sentences, predictions)):
+        raise ValueError("Each prediction must have the same length as its gold labels")
+    with open(path, "w", encoding="utf-8") as f:
+        for sent, pred in zip(sentences, predictions):
+            out = {
+                "pmid": sent["pmid"],
+                "tokens": sent["tokens"],
+                "gold_labels": sent["labels"],
+                "pred_labels": pred,
+            }
+            f.write(json.dumps(out, ensure_ascii=False) + "\n")
 
 
 def load_predictions(path: str | Path) -> list[dict]:
     """Read a file written by save_predictions."""
-    # TODO
-    raise NotImplementedError
+    import json
+    sentences = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            sentences.append(json.loads(line))
+    return sentences
 
 
 def collect_results(runs_root: str | Path, split: str = "test") -> "pandas.DataFrame":
