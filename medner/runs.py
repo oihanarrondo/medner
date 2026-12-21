@@ -162,20 +162,23 @@ def log_environment() -> dict[str, Any]:
 
     The README's versions table is filled from these files.
     """
-    import datetime, platform, torch, transformers, datasets, seqeval, peft
+    import datetime
+    import platform
+    from importlib.metadata import PackageNotFoundError, version
+    import torch
+
     try:
-        import bitsandbytes
-        bnb_version = bitsandbytes.__version__
-    except ImportError:
+        bnb_version = version("bitsandbytes")
+    except PackageNotFoundError:
         bnb_version = None
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
     return {
         "python": platform.python_version(),
-        "torch": torch.__version__,
-        "transformers": transformers.__version__,
-        "datasets": datasets.__version__,
-        "seqeval": seqeval.__version__,
-        "peft": peft.__version__,
+        "torch": version("torch"),
+        "transformers": version("transformers"),
+        "datasets": version("datasets"),
+        "seqeval": version("seqeval"),
+        "peft": version("peft"),
         "bitsandbytes": bnb_version,
         "gpu_name": gpu_name,
         "date": datetime.datetime.now().isoformat(),
