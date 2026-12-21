@@ -14,7 +14,11 @@ train/dev/test split), evaluated with strict span-level seqeval P/R/F1.
 configs/     one YAML per experiment (see configs/README.md)
 medner/      shared code imported by every notebook
 notebooks/   one notebook per level, run in order
+tests/       pytest tests for the pure functions (run locally, no GPU)
+scripts/     export_requirements.py: uv.lock -> requirements.txt
 report/      ACL LaTeX report
+pyproject.toml, uv.lock   dependencies (source of truth)
+requirements.txt          GENERATED; what Colab installs
 ```
 
 Notebooks only exchange data through files on Google Drive:
@@ -25,6 +29,21 @@ MyDrive/medner/
 └── runs/<config name>/   config.yaml, environment.json, dev/test metrics,
                           predictions (.jsonl), llm_raw.jsonl
 ```
+
+## Local development (uv)
+
+```bash
+uv sync                    # creates .venv with Python from .python-version + all deps
+uv run pytest              # tests for medner/ (CPU only)
+uv run jupyter lab         # optional: open notebooks locally
+uv add <package>           # add a dependency, then:
+uv run scripts/export_requirements.py   # regenerate requirements.txt, commit both
+```
+
+`pyproject.toml` pins torch and numpy to the versions Colab ships, so the
+lock only picks library versions that work with Colab's environment.
+Colab installs only the direct dependencies from `requirements.txt` and
+keeps its own torch/numpy/pandas/matplotlib.
 
 ## How to run
 
