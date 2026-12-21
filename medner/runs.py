@@ -18,7 +18,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas
+
 
 LabelSet = Literal["med", "group", "type", "group6"]
 """med = single MED class (G1, Z1), group = UMLS semantic groups (G2),
@@ -91,14 +95,15 @@ def load_config(path: str | Path) -> BaseConfig:
     with open(path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
     
-    if data["kind"] == "encoder":
+    kind = data.pop("kind", None)
+    if kind == "encoder":
         return EncoderConfig(**data)
-    elif data["kind"] == "llm":
+    elif kind == "llm":
         return LLMConfig(**data)
-    elif data["kind"] == "qlora":
+    elif kind == "qlora":
         return QLoRAConfig(**data)
     else:
-        raise ValueError(f"Unknown config kind: {data['kind']}")
+        raise ValueError(f"Unknown config kind: {kind}")
 
 
 def set_seed(seed: int) -> None:
@@ -107,7 +112,16 @@ def set_seed(seed: int) -> None:
     Call it BEFORE building the model: the classification head is randomly
     initialised, so seeding after from_pretrained is too late.
     """
-    import random, numpy as np, torch, transformers
+    import random
+    import numpy as np
+    import torch
+    import transformers
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
     transformers.set_seed(seed)
 
 
@@ -121,14 +135,24 @@ def run_dir(config: BaseConfig, runs_root: str | Path) -> Path:
     run_path = Path(runs_root) / config.name
     if run_path.exists():
         existing_config_path = run_path / "config.yaml"
-        if existing_config_path.exists():
-            existing_config = load_config(existing_config_path)
-            if existing_config != config:
-                raise ValueError(f"Run folder {run_path} already exists with a different config.")
+        if not existing_config_path.exists():
+            raise ValueError(f"Run folder {run_path} exists but contains no config.yaml.")
+        existing_config = load_config(existing_config_path)
+        if existing_config != config:
+            raise ValueError(f"Run folder {run_path} already exists with a different config.")
     else:
         run_path.mkdir(parents=True, exist_ok=False)
         save_json(log_environment(), run_path / "environment.json")
-        save_json(config.__dict__, run_path / "config.yaml")
+
+        kind = (
+            "qlora" if isinstance(config, QLoRAConfig)
+            else "llm" if isinstance(config, LLMConfig)
+            else "encoder"
+        )
+        config_data = {"kind": kind, **config.__dict__}
+        import yaml
+        with open(run_path / "config.yaml", "w", encoding="utf-8") as f:
+            yaml.safe_dump(config_data, f, sort_keys=False, allow_unicode=True)
     return run_path
 
 
@@ -181,6 +205,10 @@ def save_predictions(
     later notebooks possible without re-running the model.
     """
     import json
+    if len(sentences) != len(predictions):
+        raise ValueError("sentences and predictions must contain the same number of items")
+    if any(len(sent["labels"]) != len(pred) for sent, pred in zip(sentences, predictions)):
+        raise ValueError("Each prediction must have the same length as its gold labels")
     with open(path, "w", encoding="utf-8") as f:
         for sent, pred in zip(sentences, predictions):
             out = {
