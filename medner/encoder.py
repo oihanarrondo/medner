@@ -15,8 +15,9 @@ from .runs import EncoderConfig
 def build_label_maps(labels: list[str]) -> tuple[dict[str, int], dict[int, str]]:
     """Return (label2id, id2label). Store both in the model config so a saved
     model can be reloaded without the notebook."""
-    # TODO
-    raise NotImplementedError
+    label2id = {label: i for i, label in enumerate(sorted(list(set(labels))))}
+    id2label = {i: label for label, i in label2id.items()}
+    return label2id, id2label
 
 
 def tokenize_and_align_labels(
@@ -29,14 +30,43 @@ def tokenize_and_align_labels(
     Count how many sentences get truncated at ``max_length``: a truncated
     sentence silently loses gold mentions at evaluation time.
     """
-    # TODO (you already wrote this in the lab; make tokenizer/label2id parameters)
-    raise NotImplementedError
+    tokenized_inputs = tokenizer(
+        batch['tokens'],
+        padding=False,
+        truncation=True,
+        max_length=max_length,
+        # We use this argument because the texts in our dataset are lists of words (with a label for each word).
+        is_split_into_words=True,
+    )
+    labels = []
+    truncated = []
+    for i, label in enumerate(batch['labels']):
+        word_ids = tokenized_inputs.word_ids(batch_index=i)
+        previous_word_idx = None
+        label_ids = []
+        for word_idx in word_ids:
+            if word_idx is None or word_idx == previous_word_idx:
+                label_ids.append(-100)
+            else:
+                label_ids.append(label2id[label[word_idx]])
+            previous_word_idx = word_idx
+
+        labels.append(label_ids)
+        truncated.append(max([w for w in word_ids if w is not None]) - 1 < len(label))
+    tokenized_inputs["labels"] = labels
+    return tokenized_inputs
 
 
 def to_hf_dataset(sentences: list[dict], tokenizer, label2id: dict[str, int], max_length: int):
     """Sentence dicts -> tokenized ``datasets.Dataset`` ready for the Trainer."""
-    # TODO
-    raise NotImplementedError
+    from datasets import Dataset
+    ds = Dataset.from_list(sentences)
+    return Dataset.map(
+        ds,
+        lambda batch: tokenize_and_align_labels(batch, tokenizer, label2id, max_length),
+        batched=True,
+        remove_columns=ds.column_names
+    )
 
 
 def build_model(config: EncoderConfig, label2id: dict[str, int], id2label: dict[int, str]):
@@ -44,8 +74,15 @@ def build_model(config: EncoderConfig, label2id: dict[str, int], id2label: dict[
 
     Seed first (runs.set_seed): the classifier head is random.
     """
-    # TODO
-    raise NotImplementedError
+    from transformers import AutoModelForTokenClassification, AutoTokenizer
+    model = AutoModelForTokenClassification.from_pretrained(
+        config.model_name,
+        num_labels=len(label2id),
+        id2label=id2label,
+        label2id=label2id,
+    )
+    tokenizer = AutoTokenizer.from_pretrained(config.model_name, use_fast=True)
+    return model, tokenizer
 
 
 def build_trainer(
@@ -57,8 +94,31 @@ def build_trainer(
     (load_best_model_at_end), save_total_limit small (Drive space!).
     The test set must never be passed in here.
     """
-    # TODO
-    raise NotImplementedError
+    from transformers import Trainer, TrainingArguments
+    training_args = TrainingArguments(
+        output_dir=output_dir,
+        eval_strategy="epoch",
+        save_strategy="epoch",
+        learning_rate=config.learning_rate,
+        per_device_train_batch_size=config.batch_size,
+        per_device_eval_batch_size=config.batch_size,
+        num_train_epochs=config.epochs,
+        weight_decay=config.weight_decay,
+        load_best_model_at_end=True,
+        metric_for_best_model="f1",
+        save_total_limit=2,
+        seed=config.seed,
+    )
+    from .runs import compute_metrics
+    trainer = Trainer(
+        model=model,
+        args=training_args,
+        train_dataset=train_ds,
+        eval_dataset=dev_ds,
+        processing_class=tokenizer,
+        compute_metrics=compute_metrics,
+    )
+    return trainer
 
 
 def predict(model, tokenizer, sentences: list[dict], id2label: dict[int, str], max_length: int) -> list[list[str]]:
@@ -68,9 +128,33 @@ def predict(model, tokenizer, sentences: list[dict], id2label: dict[int, str], m
     must have exactly len(sentence["tokens"]) labels, also for truncated
     sentences (pad with "O" and count how often that happens).
     """
-    # TODO
-    raise NotImplementedError
-
+    import torch
+    model.eval()
+    with torch.no_grad():
+        tokenized = tokenizer(
+            [s['tokens'] for s in sentences],
+            padding=True,
+            truncation=True,
+            max_length=max_length,
+            is_split_into_words=True,
+            return_tensors="pt",
+        )
+        outputs = model(**tokenized)
+        predictions = torch.argmax(outputs.logits, dim=-1).cpu().numpy()
+        word_ids = [tokenized.word_ids(batch_index=i) for i in range(len(sentences))]
+        pred_labels = []
+        for i, sentence in enumerate(sentences):
+            sentence_labels = []
+            for j, word_idx in enumerate(word_ids[i]):
+                if word_idx is None:
+                    continue
+                if j == 0 or word_idx != word_ids[i][j - 1]:
+                    sentence_labels.append(id2label[predictions[i][j]])
+            # Pad truncated sentences with "O"
+            while len(sentence_labels) < len(sentence['tokens']):
+                sentence_labels.append("O")
+            pred_labels.append(sentence_labels)
+    return pred_labels
 
 def subtokens_per_word(tokenizer, sentences: list[dict]) -> dict[str, float]:
     """Mean (and max) number of subtokens per word for ``tokenizer``.
@@ -79,8 +163,10 @@ def subtokens_per_word(tokenizer, sentences: list[dict]) -> dict[str, float]:
     that relate to the results? Consider also measuring it only on words
     inside mentions.
     """
-    # TODO
-    raise NotImplementedError
+    subtoken_counts = [tokenizer.tokenize(word) for s in sentences for word in s['tokens']]
+    mean_subtokens = sum(len(t) for t in subtoken_counts) / len(subtoken_counts)
+    max_subtokens = max(len(t) for t in subtoken_counts)
+    return {"mean": mean_subtokens, "max": max_subtokens}
 
 
 def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]], runs_root: str) -> dict[str, Any]:
@@ -90,5 +176,17 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     Returns the dev metrics. Test is handled separately by evaluate.evaluate_test,
     and only for the configuration chosen on dev.
     """
-    # TODO
-    raise NotImplementedError
+    from .runs import run_dir, save_json, set_seed, save_predictions
+    from .evaluate import evaluate_dev
+    set_seed(config.seed)
+    run_path = run_dir(config, runs_root)
+    label2id, id2label = build_label_maps([l for split in splits.values() for sentence in split for l in sentence['labels']])
+    model, tokenizer = build_model(config, label2id, id2label)
+    train_ds = to_hf_dataset(splits['train'], tokenizer, label2id, config.max_length)
+    dev_ds = to_hf_dataset(splits['dev'], tokenizer, label2id, config.max_length)
+    trainer = build_trainer(config, model, tokenizer, train_ds, dev_ds, run_path)
+    trainer.train()
+    dev_predictions = predict(model, tokenizer, splits['dev'], id2label, config.max_length)
+    save_predictions(splits['dev'], dev_predictions, run_path / "dev_predictions.json")
+    dev_metrics = evaluate_dev(run_path, [s['labels'] for s in splits['dev']], dev_predictions)
+    return dev_metrics
