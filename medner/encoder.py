@@ -7,6 +7,7 @@ any model and label set.
 """
 from __future__ import annotations
 
+from medner import data
 from typing import Any
 
 from .runs import EncoderConfig
@@ -52,8 +53,9 @@ def tokenize_and_align_labels(
             previous_word_idx = word_idx
 
         labels.append(label_ids)
-        truncated.append(max([w for w in word_ids if w is not None]) - 1 < len(label))
+        truncated.append(max([w for w in word_ids if w is not None]) + 1 < len(label))
     tokenized_inputs["labels"] = labels
+    tokenized_inputs["truncated"] = truncated
     return tokenized_inputs
 
 
@@ -74,15 +76,39 @@ def build_model(config: EncoderConfig, label2id: dict[str, int], id2label: dict[
 
     Seed first (runs.set_seed): the classifier head is random.
     """
+    import torch
     from transformers import AutoModelForTokenClassification, AutoTokenizer
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = AutoModelForTokenClassification.from_pretrained(
         config.model_name,
         num_labels=len(label2id),
         id2label=id2label,
         label2id=label2id,
     )
+    model.to(device)
     tokenizer = AutoTokenizer.from_pretrained(config.model_name, use_fast=True)
     return model, tokenizer
+
+
+def make_compute_metrics(id2label: dict[int, str]):
+    """Return a function that computes seqeval metrics from HF Trainer predictions.
+
+    The returned function is called with an ``EvalPrediction`` object, which has
+    ``predictions`` (logits) and ``label_ids`` (gold labels). It returns a dict
+    of metrics (precision, recall, f1, per_class).
+    """
+    import numpy as np
+
+    def compute_metrics(eval_pred):
+        from medner.evaluate import evaluate_dev
+        logits, label_ids = eval_pred
+        predictions = np.argmax(logits, axis=-1)
+        gold_labels = [[id2label[l] for l in label_seq if l != -100] for label_seq in label_ids]
+        pred_labels = [[id2label[p] for p, l in zip(pred_seq, label_seq) if l != -100]
+                       for pred_seq, label_seq in zip(predictions, label_ids)]
+        return evaluate_dev("", gold_labels, pred_labels)
+
+    return compute_metrics
 
 
 def build_trainer(
@@ -94,7 +120,7 @@ def build_trainer(
     (load_best_model_at_end), save_total_limit small (Drive space!).
     The test set must never be passed in here.
     """
-    from transformers import Trainer, TrainingArguments
+    from transformers import Trainer, TrainingArguments, DataCollatorForTokenClassification
     training_args = TrainingArguments(
         output_dir=output_dir,
         eval_strategy="epoch",
@@ -109,14 +135,15 @@ def build_trainer(
         save_total_limit=2,
         seed=config.seed,
     )
-    from .runs import compute_metrics
+    data_collator = DataCollatorForTokenClassification(tokenizer, pad_to_multiple_of=8)
     trainer = Trainer(
         model=model,
         args=training_args,
         train_dataset=train_ds,
         eval_dataset=dev_ds,
         processing_class=tokenizer,
-        compute_metrics=compute_metrics,
+        data_collator=data_collator,
+        compute_metrics=make_compute_metrics(tokenizer.id2label),
     )
     return trainer
 
@@ -138,21 +165,18 @@ def predict(model, tokenizer, sentences: list[dict], id2label: dict[int, str], m
             max_length=max_length,
             is_split_into_words=True,
             return_tensors="pt",
-        )
+        ).to(model.device)
         outputs = model(**tokenized)
         predictions = torch.argmax(outputs.logits, dim=-1).cpu().numpy()
         word_ids = [tokenized.word_ids(batch_index=i) for i in range(len(sentences))]
         pred_labels = []
         for i, sentence in enumerate(sentences):
-            sentence_labels = []
+            sentence_labels = ["O"] * len(sentence['tokens'])
             for j, word_idx in enumerate(word_ids[i]):
                 if word_idx is None:
                     continue
                 if j == 0 or word_idx != word_ids[i][j - 1]:
-                    sentence_labels.append(id2label[predictions[i][j]])
-            # Pad truncated sentences with "O"
-            while len(sentence_labels) < len(sentence['tokens']):
-                sentence_labels.append("O")
+                    sentence_labels[word_idx] = id2label[predictions[i][j]]
             pred_labels.append(sentence_labels)
     return pred_labels
 
@@ -178,8 +202,17 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     """
     from .runs import run_dir, save_json, set_seed, save_predictions
     from .evaluate import evaluate_dev
+    from .labels import load_semgroups, convert_label
     set_seed(config.seed)
     run_path = run_dir(config, runs_root)
+    type2group = load_semgroups(runs_root / "SemGroups.txt") if config.label_set in ("group", "group6") else {}
+    splits = {
+        split: [{
+                "tokens": s["tokens"],
+                "labels": [convert_label(l, config.label_set, type2group) for l in s["labels"]]
+            } for s in sentences]
+            for split, sentences in splits.items()
+        }
     label2id, id2label = build_label_maps([l for split in splits.values() for sentence in split for l in sentence['labels']])
     model, tokenizer = build_model(config, label2id, id2label)
     train_ds = to_hf_dataset(splits['train'], tokenizer, label2id, config.max_length)

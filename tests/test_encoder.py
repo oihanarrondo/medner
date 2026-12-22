@@ -17,6 +17,9 @@ class BatchEncoding(dict):
 
     def word_ids(self, batch_index: int = None):
         return self._word_ids[batch_index]
+    
+    def to(self, device):
+        return self
 
 
 class FakeTokenizer:
@@ -141,6 +144,10 @@ def test_predict_uses_first_subtoken_and_pads_truncated_words():
             return SimpleNamespace(logits=logits)
         def eval(self):
             return self
+        def to(self, device):
+            return self
+        def device(self):
+            return torch.device("cpu")
 
     predictions = encoder.predict(
         PredictModel(),
@@ -156,7 +163,11 @@ def test_predict_uses_first_subtoken_and_pads_truncated_words():
 def test_build_model_loads_pretrained_with_label_maps(monkeypatch):
     import transformers
 
-    sentinel = object()
+    class DummyModel:
+        def to(self, device):
+            return self
+
+    sentinel = DummyModel()
     sentinel_tokenizer = object()
     calls = {}
 
