@@ -128,7 +128,7 @@ def build_trainer(
         learning_rate=config.learning_rate,
         per_device_train_batch_size=config.batch_size,
         per_device_eval_batch_size=config.batch_size,
-        num_train_epochs=config.epochs,
+        num_train_epochs=config.num_epochs,
         weight_decay=config.weight_decay,
         load_best_model_at_end=True,
         metric_for_best_model="f1",
