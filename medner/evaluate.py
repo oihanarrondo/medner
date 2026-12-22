@@ -43,8 +43,6 @@ def span_metrics(gold: list[list[str]], pred: list[list[str]]) -> dict:
         {label: {"precision": metrics["precision"], "recall": metrics["recall"], "f1": metrics["f1-score"], "support": int(metrics["support"])} for label, metrics in report.items() if label not in ("micro avg", "macro avg", "weighted avg")}}
 
 
-
-
 def evaluate_dev(run_dir: str | Path, gold: list[list[str]], pred: list[list[str]]) -> dict:
     """span_metrics on dev and save them to ``run_dir/dev_metrics.json``.
     May be called as often as you like."""

@@ -120,6 +120,7 @@ def build_trainer(
     (load_best_model_at_end), save_total_limit small (Drive space!).
     The test set must never be passed in here.
     """
+    import torch
     from transformers import Trainer, TrainingArguments, DataCollatorForTokenClassification
     training_args = TrainingArguments(
         output_dir=output_dir,
@@ -128,12 +129,17 @@ def build_trainer(
         learning_rate=config.learning_rate,
         per_device_train_batch_size=config.batch_size,
         per_device_eval_batch_size=config.batch_size,
+        gradient_accumulation_steps=config.gradient_accumulation_steps,
         num_train_epochs=config.num_epochs,
+        # transformers 5 dropped warmup_ratio: a warmup_steps below 1 is the ratio
+        warmup_steps=config.warmup_ratio,
         weight_decay=config.weight_decay,
         load_best_model_at_end=True,
         metric_for_best_model="f1",
         save_total_limit=2,
         seed=config.seed,
+        # fp16 needs a GPU; without one, fall back to full precision
+        fp16=config.fp16 and torch.cuda.is_available(),
     )
     data_collator = DataCollatorForTokenClassification(tokenizer, pad_to_multiple_of=8)
     trainer = Trainer(
@@ -229,6 +235,6 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     trainer = build_trainer(config, model, tokenizer, train_ds, dev_ds, run_path)
     trainer.train()
     dev_predictions = predict(model, tokenizer, splits['dev'], id2label, config.max_length, config.batch_size)
-    save_predictions(splits['dev'], dev_predictions, run_path / "dev_predictions.json")
+    save_predictions(splits['dev'], dev_predictions, run_path / "dev_predictions.jsonl")
     dev_metrics = evaluate_dev(run_path, [s['labels'] for s in splits['dev']], dev_predictions)
     return dev_metrics
