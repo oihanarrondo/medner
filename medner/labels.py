@@ -44,13 +44,23 @@ def convert_label(label: str, label_set: str, type2group: dict[str, str]) -> str
 
     Keeps the B-/I- prefix. For group6, labels outside SIX_GROUPS become "O".
     """
-    # TODO: Only med set is implemented. Implement the rest of the label sets.
+    prefix, type_id = split_label(label)
+    if type_id is None:
+        return "O"
+
     if label_set == "med":
-        prefix, type_id = split_label(label)
-        if type_id is None:
-            return "O"
-        else:
-            return f"{prefix}-MED"
+        return f"{prefix}-MED"
+
+    if label_set == "type":
+        return f"{prefix}-{type_id}"
+
+    group = type2group.get(type_id)
+    if label_set == "group":
+        return f"{prefix}-{group}" if group is not None else "O"
+
+    if label_set == "group6":
+        return f"{prefix}-{group}" if group in SIX_GROUPS else "O"
+
     raise NotImplementedError(f"convert_label not implemented for label_set={label_set}")
 
 
