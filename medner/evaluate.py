@@ -7,7 +7,10 @@ comes from functions in this file, so every level is measured the same way.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas
 
 Span = tuple[int, int, str]
 """(start word index, end word index EXCLUSIVE, type). Pick one convention
@@ -21,16 +24,34 @@ def span_metrics(gold: list[list[str]], pred: list[list[str]]) -> dict:
 
     {"precision", "recall", "f1", "per_class": {label: {p, r, f1, support}}}
     """
-    # TODO (seqeval.metrics: precision_score, recall_score, f1_score,
-    #       classification_report(output_dict=True); mode="strict", scheme=IOB2)
-    raise NotImplementedError
+    from seqeval.metrics import classification_report
+    from seqeval.scheme import IOB2
+
+    report = classification_report(
+        y_true=gold,
+        y_pred=pred,
+        output_dict=True,
+        mode="strict",
+        scheme=IOB2
+    )
+    
+    overall = report.pop("micro avg")
+    return {"precision": overall["precision"],
+    "recall": overall["recall"],
+    "f1": overall["f1-score"],
+    "per_class":
+        {label: {"precision": metrics["precision"], "recall": metrics["recall"], "f1": metrics["f1-score"], "support": int(metrics["support"])} for label, metrics in report.items() if label not in ("micro avg", "macro avg", "weighted avg")}}
+
+
 
 
 def evaluate_dev(run_dir: str | Path, gold: list[list[str]], pred: list[list[str]]) -> dict:
     """span_metrics on dev and save them to ``run_dir/dev_metrics.json``.
     May be called as often as you like."""
-    # TODO
-    raise NotImplementedError
+    from .runs import save_json
+    metrics = span_metrics(gold, pred)
+    save_json(metrics, Path(run_dir) / "dev_metrics.json")
+    return metrics
 
 
 def evaluate_test(
