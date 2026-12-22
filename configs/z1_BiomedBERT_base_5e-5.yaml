@@ -1,0 +1,12 @@
+kind: encoder
+name: z1_BiomedBERT_base_5e-5
+level: Z1
+label_set: med
+seed: 42
+model_name: microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract
+learning_rate: 5.0e-5
+num_epochs: 4
+batch_size: 16
+max_length: 256
+fp16: true
+notes: ""

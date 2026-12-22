@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from medner import data
 from typing import Any
+from pathlib import Path
 
 from .runs import EncoderConfig
 
@@ -211,7 +212,7 @@ def subtokens_per_word(tokenizer, sentences: list[dict]) -> dict[str, float]:
     return {"mean": mean_subtokens, "max": max_subtokens}
 
 
-def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]], runs_root: str) -> dict[str, Any]:
+def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]], runs_root: str | Path, checkpoint_path: str | Path) -> dict[str, Any]:
     """The whole Z1/Z2 loop for ONE config: seed, convert labels, tokenize,
     train, predict dev, save dev predictions + dev metrics in the run folder.
 
@@ -222,6 +223,8 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     from .evaluate import evaluate_dev
     from .labels import convert, load_semgroups
     set_seed(config.seed)
+    runs_root = Path(runs_root)
+    checkpoint_path = Path(checkpoint_path)
     run_path = run_dir(config, runs_root)
     type2group = load_semgroups(runs_root / "SemGroups.txt") if config.label_set in ("group", "group6") else {}
     splits = {
@@ -232,8 +235,9 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     model, tokenizer = build_model(config, label2id, id2label)
     train_ds = to_hf_dataset(splits['train'], tokenizer, label2id, config.max_length)
     dev_ds = to_hf_dataset(splits['dev'], tokenizer, label2id, config.max_length)
-    trainer = build_trainer(config, model, tokenizer, train_ds, dev_ds, run_path)
+    trainer = build_trainer(config, model, tokenizer, train_ds, dev_ds, checkpoint_path / config.name)
     trainer.train()
+    trainer.save_model(run_path / "best_model")
     dev_predictions = predict(model, tokenizer, splits['dev'], id2label, config.max_length, config.batch_size)
     save_predictions(splits['dev'], dev_predictions, run_path / "dev_predictions.jsonl")
     dev_metrics = evaluate_dev(run_path, [s['labels'] for s in splits['dev']], dev_predictions)
