@@ -61,15 +61,37 @@ def evaluate_test(
     overwriting, unless ``force=True``. If you ever need force, write down
     why in the notebook (e.g. a bug in predict, not "the number was low").
     """
-    # TODO
-    raise NotImplementedError
+    import os
+    if not force and os.path.exists(Path(run_dir) / "test_metrics.json"):
+        raise RuntimeError(
+            f"test_metrics.json already exists in {run_dir}; use force=True to overwrite"
+        )
+    from .runs import save_json
+    metrics = span_metrics(gold, pred)
+    save_json(metrics, Path(run_dir) / "test_metrics.json")
+    return metrics
 
 
 def get_spans(labels: list[str]) -> list[Span]:
     """BIO sequence -> list of spans. Decide and document how an I- without a
-    preceding B- is handled (seqeval strict ignores it; be consistent)."""
-    # TODO (you wrote this in the lab exercise; reuse after fixing the review notes)
-    raise NotImplementedError
+    preceding B- is handled (seqeval strict ignores it; be consistent).
+
+    An I- that does not continue an open span of the SAME type is ignored, and
+    it closes the open span, exactly as seqeval strict + IOB2 does.
+    """
+    from .labels import split_label
+    spans = []
+    start, current = None, None
+    for i, label in enumerate([*labels, "O"]):  # the extra "O" closes a final span
+        prefix, label_type = split_label(label)
+        if current is not None and prefix == "I" and label_type == current:
+            continue
+        if current is not None:
+            spans.append((start, i, current))
+            current = None
+        if prefix == "B":
+            start, current = i, label_type
+    return spans
 
 
 def classify_errors(gold: list[str], pred: list[str]) -> list[tuple[ErrorKind, Span | None, Span | None]]:
@@ -80,16 +102,57 @@ def classify_errors(gold: list[str], pred: list[str]) -> list[tuple[ErrorKind, S
     boundary+type overlaps, both wrong
     missing       gold span with no overlapping prediction            (Z1 "Missing")
     spurious      prediction with no overlapping gold span
-    Returns (kind, gold_span, pred_span) triples.
+    Returns (kind, gold_span, pred_span) triples, in sentence order.
+
+    Each gold span is paired with the prediction it overlaps most (ties: same
+    type first, then leftmost). Predictions no gold span chose are then paired
+    the same way, so a span can appear in two triples when one mention was
+    split or two were merged.
     """
-    # TODO
-    raise NotImplementedError
+    gold_spans, pred_spans = get_spans(gold), get_spans(pred)
+
+    def best_overlap(span: Span, candidates: list[Span]) -> Span | None:
+        def overlap(other: Span) -> int:
+            return min(span[1], other[1]) - max(span[0], other[0])
+
+        overlapping = [c for c in candidates if overlap(c) > 0]
+        # max() keeps the first of equal candidates, i.e. the leftmost
+        return max(overlapping, key=lambda c: (overlap(c), c[2] == span[2]), default=None)
+
+    pairs = [(g, best_overlap(g, pred_spans)) for g in gold_spans]
+    used = {p for _, p in pairs}
+    pairs += [(best_overlap(p, gold_spans), p) for p in pred_spans if p not in used]
+
+    def kind(g: Span | None, p: Span | None) -> ErrorKind:
+        if p is None:
+            return "missing"
+        if g is None:
+            return "spurious"
+        same_limits, same_type = g[:2] == p[:2], g[2] == p[2]
+        if same_limits:
+            return "correct" if same_type else "type"
+        return "boundary" if same_type else "boundary+type"
+
+    pairs.sort(key=lambda pair: min(span[:2] for span in pair if span is not None))
+    return [(kind(g, p), g, p) for g, p in pairs]
 
 
 def error_table(gold: list[list[str]], pred: list[list[str]]) -> "pandas.DataFrame":
-    """Counts of each ErrorKind over a whole split (for the error-typology question)."""
-    # TODO
-    raise NotImplementedError
+    """Counts of each ErrorKind over a whole split (for the error-typology question).
+
+    One row per kind; ``pct_errors`` is the share among errors ("correct" excluded).
+    """
+    from collections import Counter
+    from typing import get_args
+    import pandas as pd
+
+    counts = Counter(
+        kind for g, p in zip(gold, pred, strict=True) for kind, _, _ in classify_errors(g, p)
+    )
+    table = pd.DataFrame({"count": {kind: counts[kind] for kind in get_args(ErrorKind)}})
+    errors = table["count"].drop("correct")
+    table["pct_errors"] = (100 * errors / max(errors.sum(), 1)).round(1)
+    return table
 
 
 def sample_errors(
@@ -101,8 +164,27 @@ def sample_errors(
     "manual_note" field for you to fill. Save them so the manual analysis is
     part of the submission, not just a claim in the report.
     """
-    # TODO
-    raise NotImplementedError
+    import random
+
+    def text(tokens: list[str], span: Span | None) -> str | None:
+        return " ".join(tokens[span[0]:span[1]]) if span is not None else None
+
+    errors = [
+        {
+            "pmid": sentence["pmid"],
+            "tokens": sentence["tokens"],
+            "gold_span": g,
+            "pred_span": p,
+            "gold_text": text(sentence["tokens"], g),
+            "pred_text": text(sentence["tokens"], p),
+            "kind": kind,
+            "manual_note": "",
+        }
+        for sentence, pred_labels in zip(sentences, pred, strict=True)
+        for kind, g, p in classify_errors(sentence["labels"], pred_labels)
+        if kind != "correct"
+    ]
+    return random.Random(seed).sample(errors, min(n, len(errors)))
 
 
 def group_confusion(gold: list[list[str]], pred: list[list[str]]) -> "pandas.DataFrame":
@@ -121,5 +203,5 @@ def f1_vs_frequency(per_class: dict, train_freq: dict[str, int]) -> "pandas.Data
 def mean_std(values: list[float]) -> tuple[float, float]:
     """Mean and sample standard deviation over seeds (brief: 3 seeds when two
     systems differ by < 1 F1)."""
-    # TODO
-    raise NotImplementedError
+    import numpy as np
+    return float(np.mean(values)), float(np.std(values, ddof=1))

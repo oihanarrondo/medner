@@ -10,13 +10,11 @@ import pytest
 from medner import evaluate
 
 
-@pytest.mark.skip(reason="TODO")
 def test_get_spans_entity_at_sentence_end():
     """B-MED I-MED as the LAST two tokens -> one span ending at len(labels)."""
     assert evaluate.get_spans(["O", "B-MED", "I-MED"]) == [(1, 3, "MED")]
 
 
-@pytest.mark.skip(reason="TODO")
 def test_get_spans_adjacent_entities():
     """B-X B-X -> two spans, not one."""
     assert evaluate.get_spans(["B-X", "B-X"]) == [
@@ -25,7 +23,6 @@ def test_get_spans_adjacent_entities():
     ]
 
 
-@pytest.mark.skip(reason="TODO")
 def test_get_spans_orphan_inside_tag():
     """An I-tag without a preceding B-tag is ignored consistently."""
     assert evaluate.get_spans(["O", "I-X", "O"]) == []
@@ -43,7 +40,6 @@ def test_span_metrics_precision_differs_from_recall():
     assert metrics["f1"] == pytest.approx(2 / 3)
 
 
-@pytest.mark.skip(reason="TODO")
 def test_classify_errors_each_kind():
     """Cover correct, boundary, type, boundary+type, missing, and spurious."""
     assert evaluate.classify_errors(
@@ -75,6 +71,55 @@ def test_classify_errors_each_kind():
         ["O", "O"],
         ["B-X", "I-X"],
     ) == [("spurious", None, (0, 2, "X"))]
+
+
+def test_get_spans_matches_seqeval_strict_iob2():
+    """Random label sequences (invalid ones too) give the same spans as seqeval."""
+    import random
+    from seqeval.scheme import IOB2, Entities
+
+    rng = random.Random(0)
+    for _ in range(500):
+        labels = rng.choices(["O", "B-X", "I-X", "B-Y", "I-Y"], k=8)
+        expected = [(e.start, e.end, e.tag) for e in Entities([labels], IOB2).entities[0]]
+        assert evaluate.get_spans(labels) == expected
+
+
+def test_classify_errors_split_mention():
+    """One gold mention predicted as two spans: both are boundary errors."""
+    assert evaluate.classify_errors(
+        ["B-X", "I-X", "I-X"],
+        ["B-X", "I-X", "B-X"],
+    ) == [
+        ("boundary", (0, 3, "X"), (0, 2, "X")),
+        ("boundary", (0, 3, "X"), (2, 3, "X")),
+    ]
+
+
+def test_error_table_counts_each_kind():
+    gold = [["B-X", "O", "B-X", "I-X"], ["B-X", "O"]]
+    pred = [["B-X", "O", "B-X", "O"], ["O", "O"]]
+
+    table = evaluate.error_table(gold, pred)
+
+    assert table["count"].to_dict() == {
+        "correct": 1, "boundary": 1, "type": 0, "boundary+type": 0, "missing": 1, "spurious": 0,
+    }
+    assert table.loc["missing", "pct_errors"] == 50.0
+
+
+def test_sample_errors_is_seeded_and_skips_correct():
+    sentences = [
+        {"pmid": str(i), "tokens": ["a", "b", "c"], "labels": ["B-X", "O", "B-X"]} for i in range(10)
+    ]
+    pred = [["B-X", "O", "O"]] * 10
+
+    sample = evaluate.sample_errors(sentences, pred, n=4, seed=1)
+
+    assert sample == evaluate.sample_errors(sentences, pred, n=4, seed=1)
+    assert len(sample) == 4
+    assert all(e["kind"] == "missing" and e["gold_text"] == "c" for e in sample)
+    assert all(e["pred_span"] is None and e["manual_note"] == "" for e in sample)
 
 
 @pytest.mark.skip(reason="TODO")

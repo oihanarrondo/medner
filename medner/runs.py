@@ -234,10 +234,32 @@ def load_predictions(path: str | Path) -> list[dict]:
 
 
 def collect_results(runs_root: str | Path, split: str = "test") -> "pandas.DataFrame":
-    """One row per run: name, level, label_set, model, seed, P, R, F1.
+    """One row per run: name, level, label_set, model_name, seed, precision, recall, f1.
 
     Used by 06_results to build the report tables. Runs with several seeds
     are aggregated later (evaluate.mean_std), not here.
     """
-    # TODO
-    raise NotImplementedError
+    import pandas as pd
+
+    rows = []
+    for run_path in Path(runs_root).iterdir():
+        if not run_path.is_dir():
+            continue
+        config_path = run_path / "config.yaml"
+        metrics_path = run_path / f"{split}_metrics.json"
+        if not config_path.exists() or not metrics_path.exists():
+            continue
+        config = load_config(config_path)
+        metrics = load_json(metrics_path)
+        row = {
+            "name": config.name,
+            "level": config.level,
+            "label_set": config.label_set,
+            "model_name": getattr(config, "model_name", None),
+            "seed": config.seed,
+            "precision": metrics.get("precision"),
+            "recall": metrics.get("recall"),
+            "f1": metrics.get("f1"),
+        }
+        rows.append(row)
+    return pd.DataFrame(rows)

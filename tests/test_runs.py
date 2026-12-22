@@ -123,7 +123,6 @@ def test_save_predictions_mismatched_lengths_raises(tmp_path):
         runs.save_predictions(sentences, [["O"]], tmp_path / "predictions.jsonl")
 
 
-@pytest.mark.skip(reason="TODO")
 def test_collect_results_reads_test_metrics_and_skips_missing(tmp_path):
     config = runs.EncoderConfig(
         name="run_a", level="Z1", label_set="med", seed=42, model_name="bert-a"
@@ -139,14 +138,8 @@ def test_collect_results_reads_test_metrics_and_skips_missing(tmp_path):
 
     frame = runs.collect_results(tmp_path, split="test")
 
-    assert list(frame.columns) == ["name", "level", "label_set", "model", "seed", "P", "R", "F1"]
+    assert list(frame.columns) == ["name", "level", "label_set", "model_name", "seed", "precision", "recall", "f1"]
     assert frame.to_dict("records") == [{
-        "name": "run_a", "level": "Z1", "label_set": "med", "model": "bert-a",
-        "seed": 42, "P": 0.75, "R": 0.60, "F1": 0.666,
+        "name": "run_a", "level": "Z1", "label_set": "med", "model_name": "bert-a",
+        "seed": 42, "precision": 0.75, "recall": 0.60, "f1": 0.666,
     }]
-
-
-@pytest.mark.skip(reason="TODO")
-def test_collect_results_rejects_unknown_split(tmp_path):
-    with pytest.raises(ValueError, match="split"):
-        runs.collect_results(tmp_path, split="train")

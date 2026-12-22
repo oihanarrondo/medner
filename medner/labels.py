@@ -29,8 +29,18 @@ def load_semgroups(path: str | Path) -> dict[str, str]:
     Decide (and write in the report) what to do with "UnknownType", which is
     not in SemGroups.txt.
     """
-    # TODO
-    raise NotImplementedError
+    import os
+    if not os.path.exists(path):
+        import urllib.request
+        urllib.request.urlretrieve(SEMGROUPS_URL, path)
+    type2group = {}
+    with open(path, "r") as f:
+        for line in f:
+            if line.startswith("GROUP_ABBR"):
+                continue
+            group, _, tui, _ = line.strip().split("|")
+            type2group[tui] = group
+    return type2group
 
 
 def split_label(label: str) -> tuple[str, str | None]:
