@@ -1,22 +1,46 @@
 """Tests for medner.labels. Run locally: uv run pytest"""
+import copy
 import pytest
 
 from medner import labels
 
 
-@pytest.mark.skip(reason="TODO")
-def test_convert_label_keeps_prefix():
+@pytest.mark.parametrize("label_set, expected", [
+    ("med", "B-MED"),
+    ("group", "B-DISO"),
+    ("type", "B-T047"),
+])
+def test_convert_label_keeps_prefix(label_set, expected):
     """B-T047 -> B-MED / B-DISO / B-T047 for med / group / type."""
+    type2group = {"T047": "DISO"}
+
+    assert labels.convert_label("B-T047", label_set, type2group) == expected
+    assert labels.convert_label("I-T047", label_set, type2group).startswith("I-")
 
 
-@pytest.mark.skip(reason="TODO")
 def test_convert_label_group6_drops_other_groups():
     """A type outside the six groups becomes O (both B- and I-)."""
+    type2group = {"T999": "OTHER"}
+
+    assert labels.convert_label("B-T999", "group6", type2group) == "O"
+    assert labels.convert_label("I-T999", "group6", type2group) == "O"
 
 
-@pytest.mark.skip(reason="TODO")
 def test_convert_does_not_mutate_input():
     """The original sentence dicts are unchanged after convert()."""
+    sentences = [{
+        "pmid": "123",
+        "tokens": ["heart", "failure"],
+        "labels": ["B-DISO", "I-DISO"],
+    }]
+    original = copy.deepcopy(sentences)
+
+    converted = labels.convert(sentences, "med", {"T047": "DISO"})
+
+    assert sentences == original
+    assert converted is not sentences
+    assert converted[0] is not sentences[0]
+    assert converted[0]["labels"] == ["B-MED", "I-MED"]
 
 
 def test_collapse_to_med_mixed_types():

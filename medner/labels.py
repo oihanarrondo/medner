@@ -35,8 +35,8 @@ def load_semgroups(path: str | Path) -> dict[str, str]:
 
 def split_label(label: str) -> tuple[str, str | None]:
     """"B-T047" -> ("B", "T047"); "O" -> ("O", None)."""
-    # TODO
-    raise NotImplementedError
+    return tuple(label.split("-", 1)) if label != "O" else ("O", None)
+    
 
 
 def convert_label(label: str, label_set: str, type2group: dict[str, str]) -> str:
@@ -44,15 +44,37 @@ def convert_label(label: str, label_set: str, type2group: dict[str, str]) -> str
 
     Keeps the B-/I- prefix. For group6, labels outside SIX_GROUPS become "O".
     """
-    # TODO
-    raise NotImplementedError
+    prefix, type_id = split_label(label)
+    if type_id is None:
+        return "O"
+
+    if label_set == "med":
+        return f"{prefix}-MED"
+
+    if label_set == "type":
+        return f"{prefix}-{type_id}"
+
+    group = type2group.get(type_id)
+    if label_set == "group":
+        return f"{prefix}-{group}" if group is not None else "O"
+
+    if label_set == "group6":
+        return f"{prefix}-{group}" if group in SIX_GROUPS else "O"
+
+    raise NotImplementedError(f"convert_label not implemented for label_set={label_set}")
 
 
 def convert(sentences: list[dict], label_set: str, type2group: dict[str, str]) -> list[dict]:
     """Return NEW sentence dicts with converted labels (never mutate the input:
     the same cached data feeds several label sets in one notebook)."""
-    # TODO
-    raise NotImplementedError
+    return [
+        {
+            "pmid": s["pmid"],
+            "tokens": s["tokens"],
+            "labels": [convert_label(l, label_set, type2group) for l in s["labels"]],
+        }
+        for s in sentences
+    ]
 
 
 def label_list(sentences: list[dict]) -> list[str]:
@@ -61,8 +83,7 @@ def label_list(sentences: list[dict]) -> list[str]:
     Build it from train + dev + test together, as in the lab: a label that only
     appears in test must still have an id.
     """
-    # TODO
-    raise NotImplementedError
+    return sorted({l for s in sentences for l in s["labels"]})
 
 
 def collapse_to_med(labels: list[list[str]]) -> list[list[str]]:
