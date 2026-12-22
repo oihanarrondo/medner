@@ -100,13 +100,13 @@ def make_compute_metrics(id2label: dict[int, str]):
     import numpy as np
 
     def compute_metrics(eval_pred):
-        from medner.evaluate import evaluate_dev
+        from .evaluate import span_metrics
         logits, label_ids = eval_pred
         predictions = np.argmax(logits, axis=-1)
         gold_labels = [[id2label[l] for l in label_seq if l != -100] for label_seq in label_ids]
         pred_labels = [[id2label[p] for p, l in zip(pred_seq, label_seq) if l != -100]
                        for pred_seq, label_seq in zip(predictions, label_ids)]
-        return evaluate_dev("", gold_labels, pred_labels)
+        return span_metrics(gold_labels, pred_labels)
 
     return compute_metrics
 
@@ -143,42 +143,54 @@ def build_trainer(
         eval_dataset=dev_ds,
         processing_class=tokenizer,
         data_collator=data_collator,
-        compute_metrics=make_compute_metrics(tokenizer.id2label),
+        compute_metrics=make_compute_metrics(model.config.id2label),
     )
     return trainer
 
 
-def predict(model, tokenizer, sentences: list[dict], id2label: dict[int, str], max_length: int) -> list[list[str]]:
+def predict(
+    model,
+    tokenizer,
+    sentences: list[dict],
+    id2label: dict[int, str],
+    max_length: int,
+    batch_size: int = 16,
+) -> list[list[str]]:
     """Return one predicted label per WORD for every sentence.
 
     Take the prediction of each word's first subtoken (word_ids()). The output
     must have exactly len(sentence["tokens"]) labels, also for truncated
     sentences (pad with "O" and count how often that happens).
+    Sentences go through the model ``batch_size`` at a time, in order, so
+    memory use does not grow with the size of the split.
     """
     import torch
     model.eval()
+    pred_labels = []
     with torch.no_grad():
-        tokenized = tokenizer(
-            [s['tokens'] for s in sentences],
-            padding=True,
-            truncation=True,
-            max_length=max_length,
-            is_split_into_words=True,
-            return_tensors="pt",
-        ).to(model.device)
-        outputs = model(**tokenized)
-        predictions = torch.argmax(outputs.logits, dim=-1).cpu().numpy()
-        word_ids = [tokenized.word_ids(batch_index=i) for i in range(len(sentences))]
-        pred_labels = []
-        for i, sentence in enumerate(sentences):
-            sentence_labels = ["O"] * len(sentence['tokens'])
-            for j, word_idx in enumerate(word_ids[i]):
-                if word_idx is None:
-                    continue
-                if j == 0 or word_idx != word_ids[i][j - 1]:
-                    sentence_labels[word_idx] = id2label[predictions[i][j]]
-            pred_labels.append(sentence_labels)
+        for start in range(0, len(sentences), batch_size):
+            batch = sentences[start:start + batch_size]
+            tokenized = tokenizer(
+                [s['tokens'] for s in batch],
+                padding=True,
+                truncation=True,
+                max_length=max_length,
+                is_split_into_words=True,
+                return_tensors="pt",
+            ).to(model.device)
+            outputs = model(**tokenized)
+            predictions = torch.argmax(outputs.logits, dim=-1).tolist()
+            for i, sentence in enumerate(batch):
+                word_ids = tokenized.word_ids(batch_index=i)
+                sentence_labels = ["O"] * len(sentence['tokens'])
+                for j, word_idx in enumerate(word_ids):
+                    if word_idx is None:
+                        continue
+                    if j == 0 or word_idx != word_ids[j - 1]:
+                        sentence_labels[word_idx] = id2label[predictions[i][j]]
+                pred_labels.append(sentence_labels)
     return pred_labels
+
 
 def subtokens_per_word(tokenizer, sentences: list[dict]) -> dict[str, float]:
     """Mean (and max) number of subtokens per word for ``tokenizer``.
@@ -202,24 +214,21 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     """
     from .runs import run_dir, save_json, set_seed, save_predictions
     from .evaluate import evaluate_dev
-    from .labels import load_semgroups, convert_label
+    from .labels import convert, load_semgroups
     set_seed(config.seed)
     run_path = run_dir(config, runs_root)
     type2group = load_semgroups(runs_root / "SemGroups.txt") if config.label_set in ("group", "group6") else {}
     splits = {
-        split: [{
-                "tokens": s["tokens"],
-                "labels": [convert_label(l, config.label_set, type2group) for l in s["labels"]]
-            } for s in sentences]
-            for split, sentences in splits.items()
-        }
+        split: convert(sentences, config.label_set, type2group)
+        for split, sentences in splits.items()
+    }
     label2id, id2label = build_label_maps([l for split in splits.values() for sentence in split for l in sentence['labels']])
     model, tokenizer = build_model(config, label2id, id2label)
     train_ds = to_hf_dataset(splits['train'], tokenizer, label2id, config.max_length)
     dev_ds = to_hf_dataset(splits['dev'], tokenizer, label2id, config.max_length)
     trainer = build_trainer(config, model, tokenizer, train_ds, dev_ds, run_path)
     trainer.train()
-    dev_predictions = predict(model, tokenizer, splits['dev'], id2label, config.max_length)
+    dev_predictions = predict(model, tokenizer, splits['dev'], id2label, config.max_length, config.batch_size)
     save_predictions(splits['dev'], dev_predictions, run_path / "dev_predictions.json")
     dev_metrics = evaluate_dev(run_path, [s['labels'] for s in splits['dev']], dev_predictions)
     return dev_metrics
