@@ -21,16 +21,24 @@ def span_metrics(gold: list[list[str]], pred: list[list[str]]) -> dict:
 
     {"precision", "recall", "f1", "per_class": {label: {p, r, f1, support}}}
     """
-    # TODO (seqeval.metrics: precision_score, recall_score, f1_score,
-    #       classification_report(output_dict=True); mode="strict", scheme=IOB2)
-    raise NotImplementedError
+    import seqeval.metrics
+
+    return seqeval.metrics.classification_report(
+        y_true=gold,
+        y_pred=pred,
+        output_dict=True,
+        mode="strict",
+        scheme="IOB2"
+    )
 
 
 def evaluate_dev(run_dir: str | Path, gold: list[list[str]], pred: list[list[str]]) -> dict:
     """span_metrics on dev and save them to ``run_dir/dev_metrics.json``.
     May be called as often as you like."""
-    # TODO
-    raise NotImplementedError
+    from .runs import save_json
+    metrics = span_metrics(gold, pred)
+    save_json(run_dir, "dev_metrics.json", metrics)
+    return metrics
 
 
 def evaluate_test(
