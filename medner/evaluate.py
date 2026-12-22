@@ -32,14 +32,15 @@ def span_metrics(gold: list[list[str]], pred: list[list[str]]) -> dict:
         y_pred=pred,
         output_dict=True,
         mode="strict",
-        scheme="IOB2"
+        scheme=IOB2
     )
     
-    def scores(x: dict) -> dict:
-        return {k: v for k, v in x.items() if k in ("precision", "recall", "f1-score")}
-
     overall = report.pop("micro avg")
-    return {**scores(overall), "per_class": {label: scores(metrics) for label, metrics in report.items() if label not in ("micro avg", "macro avg", "weighted avg")}}
+    return {"precision": overall["precision"],
+    "recall": overall["recall"],
+    "f1": overall["f1-score"],
+    "per_class":
+        {label: {"precision": metrics["precision"], "recall": metrics["recall"], "f1": metrics["f1-score"], "support": int(metrics["support"])} for label, metrics in report.items() if label not in ("micro avg", "macro avg", "weighted avg")}}
 
 
 
