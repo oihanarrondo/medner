@@ -1,0 +1,12 @@
+kind: encoder
+name: z3_BiomedBERT_base_group6_3e-5
+level: Z3
+label_set: group6
+seed: 42
+model_name: microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract
+learning_rate: 3.0e-5
+num_epochs: 4
+batch_size: 16
+max_length: 256
+fp16: true
+notes: "Same hyperparameters as z1_BiomedBERT_base_3e-5; learning rate not re-tuned for this label set"
