@@ -40,6 +40,7 @@ def load_semgroups(path: str | Path) -> dict[str, str]:
                 continue
             group, _, tui, _ = line.strip().split("|")
             type2group[tui] = group
+    type2group["UnknownType"] = "UnknownGroup"
     return type2group
 
 
