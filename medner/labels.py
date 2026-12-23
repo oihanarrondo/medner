@@ -17,8 +17,6 @@ from __future__ import annotations
 from pathlib import Path
 
 SEMGROUPS_URL = "https://www.nlm.nih.gov/research/umls/knowledge_sources/semantic_network/SemGroups.txt"
-# TODO: check the URL; if Colab can't reach it, commit the file under data/ in the repo
-#       (it is small and public) and point load_semgroups at that copy.
 
 SIX_GROUPS = ("DISO", "CHEM", "PROC", "LIVB", "PHYS", "ANAT")
 
@@ -113,5 +111,6 @@ def train_frequency(sentences: list[dict]) -> dict[str, int]:
 
     Used for the long-tail plot (per-class F1 vs train frequency).
     """
-    # TODO
-    raise NotImplementedError
+    from collections import Counter
+
+    return dict(Counter(l[2:] for s in sentences for l in s["labels"] if l.startswith("B-")))
