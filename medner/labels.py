@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SEMGROUPS_URL = "https://lhncbc.nlm.nih.gov/ii/tools/MetaMap/Docs/SemGroups.txt"
+SEMGROUPS_URL = "https://www.nlm.nih.gov/research/umls/knowledge_sources/semantic_network/SemGroups.txt"
 # TODO: check the URL; if Colab can't reach it, commit the file under data/ in the repo
 #       (it is small and public) and point load_semgroups at that copy.
 
