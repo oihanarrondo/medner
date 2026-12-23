@@ -254,15 +254,62 @@ def scores_by_subtokens(
 
 def group_confusion(gold: list[list[str]], pred: list[list[str]]) -> "pandas.DataFrame":
     """Confusion matrix between groups for spans with EXACT boundaries (Z2 G2).
-    Rows gold, columns predicted; add a row/column for missing/spurious."""
-    # TODO
-    raise NotImplementedError
+    Rows gold, columns predicted; add a row/column for missing/spurious.
+
+    Boundary errors (classify_errors "boundary" and "boundary+type") are left
+    out: they are neither a confusion between groups nor missing/spurious. So
+    "missing" and "spurious" mean no overlap at all and match error_table, the
+    diagonal holds the strict true positives, and rows do NOT add up to all the
+    gold mentions of a group (do not compute recall or precision from here).
+    """
+    from collections import Counter
+    import pandas as pd
+
+    pairs = Counter()
+    groups = set()
+    for g_labels, p_labels in zip(gold, pred, strict=True):
+        for kind, g_span, p_span in classify_errors(g_labels, p_labels):
+            # Every group gets its row and column, even if it only has boundary errors
+            groups.update(span[2] for span in (g_span, p_span) if span is not None)
+            if kind not in ("boundary", "boundary+type"):
+                pairs[
+                    g_span[2] if g_span is not None else "spurious",
+                    p_span[2] if p_span is not None else "missing",
+                ] += 1
+
+    groups = sorted(groups)
+    rows, columns = [*groups, "spurious"], [*groups, "missing"]
+    return pd.DataFrame(
+        [[pairs[g, p] for p in columns] for g in rows],
+        index=pd.Index(rows, name="gold"),
+        columns=pd.Index(columns, name="predicted"),
+    )
 
 
 def f1_vs_frequency(per_class: dict, train_freq: dict[str, int]) -> "pandas.DataFrame":
-    """Join per-class F1 with training frequency for the long-tail plot."""
-    # TODO
-    raise NotImplementedError
+    """Join per-class F1 with training frequency for the long-tail plot.
+
+    ``per_class`` comes from span_metrics (or a saved metrics file) and
+    ``train_freq`` from labels.train_frequency, both for the SAME label set.
+    One row per class in either of them, most frequent first, with columns
+    "train_freq" (0 if never seen in training), "support" (gold mentions in the
+    evaluated split) and "f1". Without gold mentions F1 says nothing about the
+    class, so it is NaN there instead of seqeval's 0.
+    """
+    import pandas as pd
+
+    rows = {}
+    for label in sorted(per_class.keys() | train_freq.keys()):
+        support = per_class[label]["support"] if label in per_class else 0
+        rows[label] = {
+            "train_freq": train_freq.get(label, 0),
+            "support": support,
+            "f1": per_class[label]["f1"] if support > 0 else float("nan"),
+        }
+    table = pd.DataFrame.from_dict(rows, orient="index", columns=["train_freq", "support", "f1"])
+    table = table.astype({"train_freq": int, "support": int, "f1": float})
+    table.index.name = "class"
+    return table.sort_values("train_freq", ascending=False, kind="stable")
 
 
 def mean_std(values: list[float]) -> tuple[float, float]:
