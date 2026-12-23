@@ -242,3 +242,34 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     save_predictions(splits['dev'], dev_predictions, run_path / "dev_predictions.jsonl")
     dev_metrics = evaluate_dev(run_path, [s['labels'] for s in splits['dev']], dev_predictions)
     return dev_metrics
+
+
+def test_once(run_name: str, splits: dict[str, list[dict]], runs_root: str | Path) -> dict[str, Any]:
+    """Test metrics of a trained run: computed and saved the first time, read
+    from disk afterwards, so a notebook can restart without touching test again.
+
+    ``splits`` has the original labels; they are converted to the run's own
+    label set. Only call it for configurations already chosen on dev.
+    """
+    from .evaluate import evaluate_test
+    from .labels import convert, load_semgroups
+    from .runs import load_config, load_json, save_predictions
+    runs_root = Path(runs_root)
+    run_path = runs_root / run_name
+    metrics_path = run_path / "test_metrics.json"
+    if metrics_path.exists():
+        print(f"{run_name}: reading saved test metrics")
+        return load_json(metrics_path)
+
+    import torch
+    from transformers import AutoModelForTokenClassification, AutoTokenizer
+    config = load_config(run_path / "config.yaml")
+    # Same mapping as train_and_evaluate_dev
+    type2group = load_semgroups(runs_root / "SemGroups.txt") if config.label_set in ("group", "group6") else {}
+    sentences = convert(splits["test"], config.label_set, type2group)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = AutoModelForTokenClassification.from_pretrained(run_path / "best_model").to(device)
+    tokenizer = AutoTokenizer.from_pretrained(run_path / "best_model")
+    predictions = predict(model, tokenizer, sentences, model.config.id2label, config.max_length, config.batch_size)
+    save_predictions(sentences, predictions, run_path / "test_predictions.jsonl")
+    return evaluate_test(run_path, [s["labels"] for s in sentences], predictions)

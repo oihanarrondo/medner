@@ -210,3 +210,40 @@ def test_build_model_loads_pretrained_with_label_maps(monkeypatch):
     assert calls["num_labels"] == 2
     assert calls["id2label"] == {0: "O", 1: "B-MED"}
     assert calls["label2id"] == {"O": 0, "B-MED": 1}
+
+
+def test_test_once_evaluates_first_time_then_reads_from_disk(tmp_path, monkeypatch):
+    import transformers
+    from medner import runs
+
+    monkeypatch.setattr(runs, "log_environment", lambda: {})
+    config = EncoderConfig(name="z2_run", level="Z2", label_set="group", model_name="m", max_length=32)
+    run_path = runs.run_dir(config, tmp_path)
+    (tmp_path / "SemGroups.txt").write_text("DISO|Disorders|T047|Disease\n", encoding="utf-8")
+
+    class DummyModel:
+        config = SimpleNamespace(id2label={0: "O", 1: "B-DISO"})
+
+        def to(self, device):
+            return self
+
+    monkeypatch.setattr(
+        transformers.AutoModelForTokenClassification, "from_pretrained", lambda path: DummyModel())
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda path: object())
+    calls = []
+
+    def fake_predict(model, tokenizer, sentences, id2label, max_length, batch_size):
+        calls.append(max_length)
+        return [["B-DISO", "O"]]
+
+    monkeypatch.setattr(encoder, "predict", fake_predict)
+    splits = {"test": [{"pmid": "1", "tokens": ["flu", "."], "labels": ["B-T047", "O"]}]}
+
+    first = encoder.test_once("z2_run", splits, tmp_path)
+    second = encoder.test_once("z2_run", splits, tmp_path)
+
+    assert first["f1"] == 1.0
+    assert second == first
+    assert calls == [32]
+    saved = runs.load_predictions(run_path / "test_predictions.jsonl")
+    assert saved[0]["gold_labels"] == ["B-DISO", "O"]

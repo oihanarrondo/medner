@@ -63,7 +63,7 @@ def evaluate_test(
     """
     import os
     if not force and os.path.exists(Path(run_dir) / "test_metrics.json"):
-        raise RuntimeError(
+        raise FileExistsError(
             f"test_metrics.json already exists in {run_dir}; use force=True to overwrite"
         )
     from .runs import save_json
@@ -104,10 +104,11 @@ def classify_errors(gold: list[str], pred: list[str]) -> list[tuple[ErrorKind, S
     spurious      prediction with no overlapping gold span
     Returns (kind, gold_span, pred_span) triples, in sentence order.
 
-    Each gold span is paired with the prediction it overlaps most (ties: same
-    type first, then leftmost). Predictions no gold span chose are then paired
-    the same way, so a span can appear in two triples when one mention was
-    split or two were merged.
+    Every gold span appears in exactly ONE triple, paired with the prediction
+    it overlaps most (ties: same type first, then leftmost). So a mention split
+    into two predictions is one boundary error, and its other fragment is not
+    listed (it is not spurious: it does overlap a gold span). Two mentions
+    merged into one prediction are two errors, one per mention.
     """
     gold_spans, pred_spans = get_spans(gold), get_spans(pred)
 
@@ -120,8 +121,7 @@ def classify_errors(gold: list[str], pred: list[str]) -> list[tuple[ErrorKind, S
         return max(overlapping, key=lambda c: (overlap(c), c[2] == span[2]), default=None)
 
     pairs = [(g, best_overlap(g, pred_spans)) for g in gold_spans]
-    used = {p for _, p in pairs}
-    pairs += [(best_overlap(p, gold_spans), p) for p in pred_spans if p not in used]
+    pairs += [(None, p) for p in pred_spans if best_overlap(p, gold_spans) is None]
 
     def kind(g: Span | None, p: Span | None) -> ErrorKind:
         if p is None:
@@ -140,6 +140,8 @@ def classify_errors(gold: list[str], pred: list[str]) -> list[tuple[ErrorKind, S
 def error_table(gold: list[list[str]], pred: list[list[str]]) -> "pandas.DataFrame":
     """Counts of each ErrorKind over a whole split (for the error-typology question).
 
+    Counts unique gold mentions, so every kind except "spurious" adds up to the
+    number of gold mentions. "spurious" counts predictions that overlap no gold.
     One row per kind; ``pct_errors`` is the share among errors ("correct" excluded).
     """
     from collections import Counter
@@ -185,6 +187,50 @@ def sample_errors(
         if kind != "correct"
     ]
     return random.Random(seed).sample(errors, min(n, len(errors)))
+
+
+def recall_by_subtokens(
+    predictions: dict[str, list[dict]],
+    tokenizer,
+    bins: tuple[float, ...] = (0, 1, 1.5, 2, 3, float("inf")),
+) -> "pandas.DataFrame":
+    """Exact-match recall per model, by how finely ``tokenizer`` splits the gold mention.
+
+    ``predictions`` maps a model name to its runs.load_predictions output. All
+    models must cover the same sentences and gold labels. ONE tokenizer bins
+    the mentions for every model, so a row always holds the same mentions and
+    its recalls are directly comparable.
+
+    Mentions are binned by mean subtokens per word, in intervals (low, high];
+    the first one also includes its lower limit. Columns: "mentions", then one
+    recall per model (NaN for an empty bin).
+    """
+    import pandas as pd
+
+    models = list(predictions)
+    rows = []
+    for versions in zip(*predictions.values(), strict=True):
+        tokens, gold_labels = versions[0]["tokens"], versions[0]["gold_labels"]
+        if any(v["tokens"] != tokens or v["gold_labels"] != gold_labels for v in versions):
+            raise ValueError("All models must have predictions for the same sentences and gold labels")
+        found = [set(get_spans(v["pred_labels"])) for v in versions]
+        for span in get_spans(gold_labels):
+            words = tokens[span[0]:span[1]]
+            subtokens = sum(len(tokenizer.tokenize(word)) for word in words)
+            rows.append([subtokens / len(words), *(span in spans for spans in found)])
+
+    mentions = pd.DataFrame(rows, columns=["subtokens_per_word", *models])
+    names = [f"({low:g}, {high:g}]" for low, high in zip(bins, bins[1:])]
+    names[0] = f"<= {bins[1]:g}"
+    if bins[-1] == float("inf"):
+        names[-1] = f"> {bins[-2]:g}"
+    mentions["bin"] = pd.cut(
+        mentions["subtokens_per_word"].astype(float), list(bins), labels=names, include_lowest=True
+    )
+    groups = mentions.groupby("bin", observed=False)
+    recall = groups[models].agg(lambda found: found.astype(float).mean())
+    recall.insert(0, "mentions", groups.size())
+    return recall
 
 
 def group_confusion(gold: list[list[str]], pred: list[list[str]]) -> "pandas.DataFrame":

@@ -86,14 +86,80 @@ def test_get_spans_matches_seqeval_strict_iob2():
 
 
 def test_classify_errors_split_mention():
-    """One gold mention predicted as two spans: both are boundary errors."""
+    """One gold mention predicted as two spans is ONE boundary error."""
     assert evaluate.classify_errors(
         ["B-X", "I-X", "I-X"],
         ["B-X", "I-X", "B-X"],
+    ) == [("boundary", (0, 3, "X"), (0, 2, "X"))]
+
+
+def test_classify_errors_merged_mentions():
+    """Two gold mentions merged into one prediction are two boundary errors."""
+    assert evaluate.classify_errors(
+        ["B-X", "B-X", "I-X"],
+        ["B-X", "I-X", "I-X"],
     ) == [
-        ("boundary", (0, 3, "X"), (0, 2, "X")),
-        ("boundary", (0, 3, "X"), (2, 3, "X")),
+        ("boundary", (0, 1, "X"), (0, 3, "X")),
+        ("boundary", (1, 3, "X"), (0, 3, "X")),
     ]
+
+
+def test_error_table_counts_unique_gold_mentions():
+    """Split mention + correct + missing + spurious: gold rows add up to 3 mentions."""
+    gold = [["B-X", "I-X", "I-X", "O", "B-X", "B-X", "O"]]
+    pred = [["B-X", "O", "B-X", "O", "B-X", "O", "B-X"]]
+
+    counts = evaluate.error_table(gold, pred)["count"]
+
+    assert counts["boundary"] == 1
+    assert counts["spurious"] == 1
+    assert counts.drop("spurious").sum() == 3
+
+
+class LetterTokenizer:
+    """One subtoken per letter; "" stands for a word the tokenizer drops."""
+
+    def tokenize(self, word):
+        return list(word)
+
+
+def _prediction(tokens, gold, pred):
+    return {"pmid": "1", "tokens": tokens, "gold_labels": gold, "pred_labels": pred}
+
+
+def test_recall_by_subtokens_bins_and_exact_match():
+    tokens = ["a", "bb", "c", "ddd", "x", ""]
+    #        1 per word   (1+3)/2 = 2      0 subtokens
+    gold = ["B-X", "O", "B-X", "I-X", "O", "B-X"]
+    predictions = {
+        "m1": [_prediction(tokens, gold, ["B-X", "O", "B-X", "O", "O", "O"])],    # wrong limits on "c ddd"
+        "m2": [_prediction(tokens, gold, ["B-X", "O", "B-X", "I-X", "O", "B-X"])],
+    }
+
+    table = evaluate.recall_by_subtokens(predictions, LetterTokenizer())
+
+    assert list(table.index) == ["<= 1", "(1, 1.5]", "(1.5, 2]", "(2, 3]", "> 3"]
+    assert table["mentions"].tolist() == [2, 0, 1, 0, 0]
+    assert table["m1"].dropna().to_dict() == {"<= 1": 0.5, "(1.5, 2]": 0.0}
+    assert table["m2"].dropna().to_dict() == {"<= 1": 1.0, "(1.5, 2]": 1.0}
+
+
+def test_recall_by_subtokens_without_mentions():
+    predictions = {"m": [_prediction(["a"], ["O"], ["B-X"])]}
+
+    table = evaluate.recall_by_subtokens(predictions, LetterTokenizer())
+
+    assert table["mentions"].sum() == 0
+    assert table["m"].isna().all()
+
+
+def test_recall_by_subtokens_rejects_different_sentences():
+    predictions = {
+        "m1": [_prediction(["a"], ["B-X"], ["B-X"])],
+        "m2": [_prediction(["b"], ["B-X"], ["B-X"])],
+    }
+    with pytest.raises(ValueError, match="same sentences"):
+        evaluate.recall_by_subtokens(predictions, LetterTokenizer())
 
 
 def test_error_table_counts_each_kind():
@@ -122,7 +188,6 @@ def test_sample_errors_is_seeded_and_skips_correct():
     assert all(e["pred_span"] is None and e["manual_note"] == "" for e in sample)
 
 
-@pytest.mark.skip(reason="TODO")
 def test_evaluate_test_refuses_second_call(tmp_path):
     """Second evaluate_test on the same run_dir raises; force=True overwrites."""
     gold = [["B-X", "I-X", "O"]]

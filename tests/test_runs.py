@@ -143,3 +143,16 @@ def test_collect_results_reads_test_metrics_and_skips_missing(tmp_path):
         "name": "run_a", "level": "Z1", "label_set": "med", "model_name": "bert-a",
         "seed": 42, "precision": 0.75, "recall": 0.60, "f1": 0.666,
     }]
+
+
+def test_best_run_per_model_picks_highest_metric_and_first_on_ties():
+    import pandas as pd
+    results = pd.DataFrame({
+        "name": ["a_1", "a_2", "b_1", "b_2"],
+        "model_name": ["a", "a", "b", "b"],
+        "f1": [0.5, 0.6, 0.7, 0.7],
+        "recall": [0.9, 0.1, 0.2, 0.3],
+    })
+
+    assert runs.best_run_per_model(results) == {"a": "a_2", "b": "b_1"}
+    assert runs.best_run_per_model(results, metric="recall") == {"a": "a_1", "b": "b_2"}

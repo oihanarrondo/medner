@@ -263,3 +263,13 @@ def collect_results(runs_root: str | Path, split: str = "test") -> "pandas.DataF
         }
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def best_run_per_model(results: "pandas.DataFrame", metric: str = "f1") -> dict[str, str]:
+    """{model_name: name of its best run} from a collect_results table.
+
+    Pass DEV results, already filtered to the runs that compete (one level and
+    label set, no extra seeds). Ties go to the first row.
+    """
+    best = results.loc[results.groupby("model_name")[metric].idxmax()]
+    return dict(zip(best["model_name"], best["name"]))
