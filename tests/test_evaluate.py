@@ -127,39 +127,66 @@ def _prediction(tokens, gold, pred):
     return {"pmid": "1", "tokens": tokens, "gold_labels": gold, "pred_labels": pred}
 
 
-def test_recall_by_subtokens_bins_and_exact_match():
+def test_scores_by_subtokens_bins_and_exact_match():
     tokens = ["a", "bb", "c", "ddd", "x", ""]
-    #        1 per word   (1+3)/2 = 2      0 subtokens
+    # gold: "a" (1 per word), "c ddd" ((1+3)/2 = 2), "" (0 subtokens)
     gold = ["B-X", "O", "B-X", "I-X", "O", "B-X"]
     predictions = {
-        "m1": [_prediction(tokens, gold, ["B-X", "O", "B-X", "O", "O", "O"])],    # wrong limits on "c ddd"
-        "m2": [_prediction(tokens, gold, ["B-X", "O", "B-X", "I-X", "O", "B-X"])],
+        # finds "a"; "ddd" has wrong limits and falls in another bin than "c ddd"
+        "m1": [_prediction(tokens, gold, ["B-X", "O", "O", "B-X", "O", "O"])],
+        # finds everything, plus the false positive "bb"
+        "m2": [_prediction(tokens, gold, ["B-X", "B-X", "B-X", "I-X", "O", "B-X"])],
     }
 
-    table = evaluate.recall_by_subtokens(predictions, LetterTokenizer())
+    table = evaluate.scores_by_subtokens(predictions, LetterTokenizer())
 
     assert list(table.index) == ["<= 1", "(1, 1.5]", "(1.5, 2]", "(2, 3]", "> 3"]
-    assert table["mentions"].tolist() == [2, 0, 1, 0, 0]
-    assert table["m1"].dropna().to_dict() == {"<= 1": 0.5, "(1.5, 2]": 0.0}
-    assert table["m2"].dropna().to_dict() == {"<= 1": 1.0, "(1.5, 2]": 1.0}
+    assert table["count", "gold"].tolist() == [2, 0, 1, 0, 0]
+    assert table["count", "m1"].tolist() == [1, 0, 0, 1, 0]
+    assert table["count", "m2"].tolist() == [2, 0, 2, 0, 0]
+    assert table["recall", "m1"].dropna().to_dict() == {"<= 1": 0.5, "(1.5, 2]": 0.0}
+    assert table["recall", "m2"].dropna().to_dict() == {"<= 1": 1.0, "(1.5, 2]": 1.0}
+    assert table["precision", "m1"].dropna().to_dict() == {"<= 1": 1.0, "(2, 3]": 0.0}
+    assert table["precision", "m2"].dropna().to_dict() == {"<= 1": 1.0, "(1.5, 2]": 0.5}
 
 
-def test_recall_by_subtokens_without_mentions():
-    predictions = {"m": [_prediction(["a"], ["O"], ["B-X"])]}
+def test_scores_by_subtokens_adds_up_to_span_metrics():
+    """Weighting the bins by their counts gives back the overall strict P and R."""
+    import random
 
-    table = evaluate.recall_by_subtokens(predictions, LetterTokenizer())
+    rng = random.Random(0)
+    options = ["O", "B-X", "I-X", "B-Y", "I-Y"]
+    sentences = [
+        _prediction(rng.choices(["a", "bb", "ccc", "dddd"], k=8),
+                    rng.choices(options, k=8), rng.choices(options, k=8))
+        for _ in range(300)
+    ]
 
-    assert table["mentions"].sum() == 0
-    assert table["m"].isna().all()
+    table = evaluate.scores_by_subtokens({"m": sentences}, LetterTokenizer())
+    overall = evaluate.span_metrics(
+        [s["gold_labels"] for s in sentences], [s["pred_labels"] for s in sentences])
+
+    for metric, count in [("recall", "gold"), ("precision", "m")]:
+        weights = table["count", count]
+        assert (table[metric, "m"] * weights).sum() / weights.sum() == pytest.approx(overall[metric])
 
 
-def test_recall_by_subtokens_rejects_different_sentences():
+def test_scores_by_subtokens_without_mentions():
+    predictions = {"m": [_prediction(["a"], ["O"], ["O"])]}
+
+    table = evaluate.scores_by_subtokens(predictions, LetterTokenizer())
+
+    assert table["count"].to_numpy().sum() == 0
+    assert table[["recall", "precision"]].isna().all(axis=None)
+
+
+def test_scores_by_subtokens_rejects_different_sentences():
     predictions = {
         "m1": [_prediction(["a"], ["B-X"], ["B-X"])],
         "m2": [_prediction(["b"], ["B-X"], ["B-X"])],
     }
     with pytest.raises(ValueError, match="same sentences"):
-        evaluate.recall_by_subtokens(predictions, LetterTokenizer())
+        evaluate.scores_by_subtokens(predictions, LetterTokenizer())
 
 
 def test_error_table_counts_each_kind():

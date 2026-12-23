@@ -212,7 +212,23 @@ def subtokens_per_word(tokenizer, sentences: list[dict]) -> dict[str, float]:
     return {"mean": mean_subtokens, "max": max_subtokens}
 
 
-def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]], runs_root: str | Path, checkpoint_path: str | Path) -> dict[str, Any]:
+def _convert_labels(sentences: list[dict], label_set: str, data_dir: str | Path) -> list[dict]:
+    """Convert to ``label_set`` with the SemGroups.txt that notebook 00 saves in
+    ``data_dir``. Training and test both go through here, so they always share
+    the same mapping."""
+    from .labels import convert, load_semgroups
+    needs_groups = label_set in ("group", "group6")
+    type2group = load_semgroups(Path(data_dir) / "SemGroups.txt") if needs_groups else {}
+    return convert(sentences, label_set, type2group)
+
+
+def train_and_evaluate_dev(
+    config: EncoderConfig,
+    splits: dict[str, list[dict]],
+    runs_root: str | Path,
+    checkpoint_path: str | Path,
+    data_dir: str | Path,
+) -> dict[str, Any]:
     """The whole Z1/Z2 loop for ONE config: seed, convert labels, tokenize,
     train, predict dev, save dev predictions + dev metrics in the run folder.
 
@@ -221,14 +237,12 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     """
     from .runs import run_dir, save_json, set_seed, save_predictions
     from .evaluate import evaluate_dev
-    from .labels import convert, load_semgroups
     set_seed(config.seed)
     runs_root = Path(runs_root)
     checkpoint_path = Path(checkpoint_path)
     run_path = run_dir(config, runs_root)
-    type2group = load_semgroups(runs_root / "SemGroups.txt") if config.label_set in ("group", "group6") else {}
     splits = {
-        split: convert(sentences, config.label_set, type2group)
+        split: _convert_labels(sentences, config.label_set, data_dir)
         for split, sentences in splits.items()
     }
     label2id, id2label = build_label_maps([l for split in splits.values() for sentence in split for l in sentence['labels']])
@@ -244,7 +258,9 @@ def train_and_evaluate_dev(config: EncoderConfig, splits: dict[str, list[dict]],
     return dev_metrics
 
 
-def test_once(run_name: str, splits: dict[str, list[dict]], runs_root: str | Path) -> dict[str, Any]:
+def test_once(
+    run_name: str, splits: dict[str, list[dict]], runs_root: str | Path, data_dir: str | Path
+) -> dict[str, Any]:
     """Test metrics of a trained run: computed and saved the first time, read
     from disk afterwards, so a notebook can restart without touching test again.
 
@@ -252,7 +268,6 @@ def test_once(run_name: str, splits: dict[str, list[dict]], runs_root: str | Pat
     label set. Only call it for configurations already chosen on dev.
     """
     from .evaluate import evaluate_test
-    from .labels import convert, load_semgroups
     from .runs import load_config, load_json, save_predictions
     runs_root = Path(runs_root)
     run_path = runs_root / run_name
@@ -264,9 +279,7 @@ def test_once(run_name: str, splits: dict[str, list[dict]], runs_root: str | Pat
     import torch
     from transformers import AutoModelForTokenClassification, AutoTokenizer
     config = load_config(run_path / "config.yaml")
-    # Same mapping as train_and_evaluate_dev
-    type2group = load_semgroups(runs_root / "SemGroups.txt") if config.label_set in ("group", "group6") else {}
-    sentences = convert(splits["test"], config.label_set, type2group)
+    sentences = _convert_labels(splits["test"], config.label_set, data_dir)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = AutoModelForTokenClassification.from_pretrained(run_path / "best_model").to(device)
     tokenizer = AutoTokenizer.from_pretrained(run_path / "best_model")

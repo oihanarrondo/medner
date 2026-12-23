@@ -189,48 +189,67 @@ def sample_errors(
     return random.Random(seed).sample(errors, min(n, len(errors)))
 
 
-def recall_by_subtokens(
+def scores_by_subtokens(
     predictions: dict[str, list[dict]],
     tokenizer,
     bins: tuple[float, ...] = (0, 1, 1.5, 2, 3, float("inf")),
 ) -> "pandas.DataFrame":
-    """Exact-match recall per model, by how finely ``tokenizer`` splits the gold mention.
+    """Exact-match recall and precision per model, by how finely ``tokenizer``
+    splits the mention.
 
     ``predictions`` maps a model name to its runs.load_predictions output. All
-    models must cover the same sentences and gold labels. ONE tokenizer bins
-    the mentions for every model, so a row always holds the same mentions and
-    its recalls are directly comparable.
+    models must cover the same sentences and gold labels. Mentions are binned by
+    mean subtokens per word, in intervals (low, high]; the first one also
+    includes its lower limit. ONE tokenizer is used for every model.
 
-    Mentions are binned by mean subtokens per word, in intervals (low, high];
-    the first one also includes its lower limit. Columns: "mentions", then one
-    recall per model (NaN for an empty bin).
+    Recall bins the GOLD mentions, so a row holds the same mentions for every
+    model. Precision bins each model's PREDICTED mentions (a false positive has
+    no gold mention), so there the mentions in a row differ between models. A
+    prediction with wrong limits can fall in another bin than its gold mention:
+    do not combine the two into an F1 per bin.
+
+    Two-level columns: ("count", "gold"), then ("count", model) = number of
+    predictions, ("recall", model) and ("precision", model). Empty bins are NaN.
     """
     import pandas as pd
 
-    models = list(predictions)
-    rows = []
-    for versions in zip(*predictions.values(), strict=True):
-        tokens, gold_labels = versions[0]["tokens"], versions[0]["gold_labels"]
-        if any(v["tokens"] != tokens or v["gold_labels"] != gold_labels for v in versions):
-            raise ValueError("All models must have predictions for the same sentences and gold labels")
-        found = [set(get_spans(v["pred_labels"])) for v in versions]
-        for span in get_spans(gold_labels):
-            words = tokens[span[0]:span[1]]
-            subtokens = sum(len(tokenizer.tokenize(word)) for word in words)
-            rows.append([subtokens / len(words), *(span in spans for spans in found)])
-
-    mentions = pd.DataFrame(rows, columns=["subtokens_per_word", *models])
     names = [f"({low:g}, {high:g}]" for low, high in zip(bins, bins[1:])]
     names[0] = f"<= {bins[1]:g}"
     if bins[-1] == float("inf"):
         names[-1] = f"> {bins[-2]:g}"
-    mentions["bin"] = pd.cut(
-        mentions["subtokens_per_word"].astype(float), list(bins), labels=names, include_lowest=True
-    )
-    groups = mentions.groupby("bin", observed=False)
-    recall = groups[models].agg(lambda found: found.astype(float).mean())
-    recall.insert(0, "mentions", groups.size())
-    return recall
+
+    def subtokens_per_word(words: list[str]) -> float:
+        return sum(len(tokenizer.tokenize(word)) for word in words) / len(words)
+
+    def count_and_rate(rows: list[tuple[float, bool]]) -> tuple["pandas.Series", "pandas.Series"]:
+        """Per bin: number of mentions and share of them that are correct."""
+        ratios = pd.Series([ratio for ratio, _ in rows], dtype=float)
+        correct = pd.Series([ok for _, ok in rows], dtype=float)
+        groups = correct.groupby(
+            pd.cut(ratios, list(bins), labels=names, include_lowest=True), observed=False
+        )
+        return groups.size(), groups.mean()
+
+    gold_rows = {model: [] for model in predictions}
+    pred_rows = {model: [] for model in predictions}
+    for versions in zip(*predictions.values(), strict=True):
+        tokens, gold_labels = versions[0]["tokens"], versions[0]["gold_labels"]
+        if any(v["tokens"] != tokens or v["gold_labels"] != gold_labels for v in versions):
+            raise ValueError("All models must have predictions for the same sentences and gold labels")
+        gold_spans = set(get_spans(gold_labels))
+        for model, version in zip(predictions, versions):
+            pred_spans = set(get_spans(version["pred_labels"]))
+            ratio = {s: subtokens_per_word(tokens[s[0]:s[1]]) for s in gold_spans | pred_spans}
+            gold_rows[model] += [(ratio[s], s in pred_spans) for s in gold_spans]
+            pred_rows[model] += [(ratio[s], s in gold_spans) for s in pred_spans]
+
+    columns = {}
+    for model in predictions:
+        columns["count", "gold"], columns["recall", model] = count_and_rate(gold_rows[model])
+        columns["count", model], columns["precision", model] = count_and_rate(pred_rows[model])
+    table = pd.DataFrame(columns)[["count", "recall", "precision"]]
+    table.index.name = "bin"
+    return table
 
 
 def group_confusion(gold: list[list[str]], pred: list[list[str]]) -> "pandas.DataFrame":

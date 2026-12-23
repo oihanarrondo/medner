@@ -218,8 +218,9 @@ def test_test_once_evaluates_first_time_then_reads_from_disk(tmp_path, monkeypat
 
     monkeypatch.setattr(runs, "log_environment", lambda: {})
     config = EncoderConfig(name="z2_run", level="Z2", label_set="group", model_name="m", max_length=32)
-    run_path = runs.run_dir(config, tmp_path)
-    (tmp_path / "SemGroups.txt").write_text("DISO|Disorders|T047|Disease\n", encoding="utf-8")
+    run_path = runs.run_dir(config, tmp_path / "runs")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "SemGroups.txt").write_text("DISO|Disorders|T047|Disease\n", encoding="utf-8")
 
     class DummyModel:
         config = SimpleNamespace(id2label={0: "O", 1: "B-DISO"})
@@ -239,11 +240,38 @@ def test_test_once_evaluates_first_time_then_reads_from_disk(tmp_path, monkeypat
     monkeypatch.setattr(encoder, "predict", fake_predict)
     splits = {"test": [{"pmid": "1", "tokens": ["flu", "."], "labels": ["B-T047", "O"]}]}
 
-    first = encoder.test_once("z2_run", splits, tmp_path)
-    second = encoder.test_once("z2_run", splits, tmp_path)
+    first = encoder.test_once("z2_run", splits, tmp_path / "runs", tmp_path / "data")
+    second = encoder.test_once("z2_run", splits, tmp_path / "runs", tmp_path / "data")
 
     assert first["f1"] == 1.0
     assert second == first
     assert calls == [32]
     saved = runs.load_predictions(run_path / "test_predictions.jsonl")
     assert saved[0]["gold_labels"] == ["B-DISO", "O"]
+
+
+def test_train_and_evaluate_dev_reads_semgroups_from_data_dir(tmp_path, monkeypatch):
+    from medner import runs
+
+    class Stop(Exception):
+        """Raised once the labels are converted, before any real training."""
+
+    seen = {}
+
+    def fake_build_model(config, label2id, id2label):
+        seen.update(label2id)
+        raise Stop
+
+    monkeypatch.setattr(runs, "log_environment", lambda: {})
+    monkeypatch.setattr(encoder, "build_model", fake_build_model)
+    runs_root, data_dir = tmp_path / "runs", tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / "SemGroups.txt").write_text("DISO|Disorders|T047|Disease\n", encoding="utf-8")
+    config = EncoderConfig(name="z2_run", level="Z2", label_set="group", model_name="m")
+    splits = {"train": [{"pmid": "1", "tokens": ["flu", "."], "labels": ["B-T047", "O"]}]}
+
+    with pytest.raises(Stop):
+        encoder.train_and_evaluate_dev(config, splits, runs_root, tmp_path / "ck", data_dir)
+
+    assert set(seen) == {"B-DISO", "O"}
+    assert not (runs_root / "SemGroups.txt").exists()
