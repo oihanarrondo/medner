@@ -48,3 +48,10 @@ def test_collapse_to_med_mixed_types():
     original_labels = [["B-DISO"], ["I-CHEM"]]
     expected = [["B-MED"], ["I-MED"]]
     assert labels.collapse_to_med(original_labels) == expected
+
+
+def test_load_semgroup_names_has_groups_and_types(tmp_path):
+    path = tmp_path / "SemGroups.txt"
+    path.write_text("DISO|Disorders|T047|Disease or Syndrome\n", encoding="utf-8")
+
+    assert labels.load_semgroup_names(path) == {"DISO": "Disorders", "T047": "Disease or Syndrome"}

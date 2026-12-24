@@ -9,6 +9,7 @@ creates ``<RUNS_ROOT>/<config.name>/`` on Drive containing:
     test_metrics.json     written ONCE by evaluate.evaluate_test
     dev_predictions.jsonl / test_predictions.jsonl
     llm_raw.jsonl         (LLM runs only) every raw generation, untouched
+    llm_stats.json        (LLM runs only) hallucinations, parse failures, seconds
 
 Notebooks never hand Python objects to each other; they only read and write
 these folders. That is what lets any notebook restart after Colab drops the
@@ -67,6 +68,8 @@ class LLMConfig(BaseConfig):
     group_description: Literal["name", "types", "definitions", "examples"] = "examples"
     test_abstracts: int = 150                    # first N test abstracts (brief)
     max_new_tokens: int = 256
+    generation_batch_size: int = 16              # prompts generated at the same time
+    retriever_model: str = "sentence-transformers/all-MiniLM-L6-v2"   # for "similar" shots
     # temperature is not a field on purpose: the brief fixes it at 0 (greedy).
 
 

@@ -21,23 +21,37 @@ SEMGROUPS_URL = "https://www.nlm.nih.gov/research/umls/knowledge_sources/semanti
 SIX_GROUPS = ("DISO", "CHEM", "PROC", "LIVB", "PHYS", "ANAT")
 
 
+def _read_semgroups(path: str | Path) -> list[tuple[str, str, str, str]]:
+    """Rows of SemGroups.txt (group, group name, TUI, type name), downloaded if missing."""
+    import os
+    if not os.path.exists(path):
+        import urllib.request
+        urllib.request.urlretrieve(SEMGROUPS_URL, path)
+    with open(path, "r") as f:
+        return [
+            tuple(line.strip().split("|"))
+            for line in f
+            if line.strip() and not line.startswith("GROUP_ABBR")
+        ]
+
+
+def load_semgroup_names(path: str | Path) -> dict[str, str]:
+    """Readable names of groups AND types, e.g. {"DISO": "Disorders",
+    "T047": "Disease or Syndrome"}. Used to describe them in the LLM prompts."""
+    names = {}
+    for group, group_name, tui, type_name in _read_semgroups(path):
+        names[group] = group_name
+        names[tui] = type_name
+    return names
+
+
 def load_semgroups(path: str | Path) -> dict[str, str]:
     """Return {TUI: group abbreviation}, e.g. {"T047": "DISO"}.
 
     Decide (and write in the report) what to do with "UnknownType", which is
     not in SemGroups.txt.
     """
-    import os
-    if not os.path.exists(path):
-        import urllib.request
-        urllib.request.urlretrieve(SEMGROUPS_URL, path)
-    type2group = {}
-    with open(path, "r") as f:
-        for line in f:
-            if line.startswith("GROUP_ABBR"):
-                continue
-            group, _, tui, _ = line.strip().split("|")
-            type2group[tui] = group
+    type2group = {tui: group for group, _, tui, _ in _read_semgroups(path)}
     type2group["UnknownType"] = "UnknownGroup"
     return type2group
 
