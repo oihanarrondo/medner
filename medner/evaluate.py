@@ -308,6 +308,7 @@ def f1_vs_frequency(per_class: dict, train_freq: dict[str, int]) -> "pandas.Data
         }
     table = pd.DataFrame.from_dict(rows, orient="index", columns=["train_freq", "support", "f1"])
     table = table.astype({"train_freq": int, "support": int, "f1": float})
+    table["train_freq"] = table["train_freq"]/table["train_freq"].sum()
     table.index.name = "class"
     return table.sort_values("train_freq", ascending=False, kind="stable")
 
