@@ -467,6 +467,16 @@ def outputs_to_bio(sentences: list[dict], rows: list[dict], label_set: str) -> t
     return predictions, totals
 
 
+def model_revision(model_name: str) -> str | None:
+    """Commit hash of the downloaded model, or None if it is not in the Hugging
+    Face cache. Files are cached under ``snapshots/<commit hash>/``, and
+    transformers 5 no longer keeps the hash in the model's config."""
+    from huggingface_hub import try_to_load_from_cache
+
+    path = try_to_load_from_cache(model_name, "config.json")
+    return Path(path).parent.name if isinstance(path, str) else None
+
+
 def prompt_and_evaluate_test(
     config: LLMConfig, model, tokenizer, splits: dict[str, list[dict]],
     runs_root: str | Path, data_dir: str | Path,
@@ -487,7 +497,7 @@ def prompt_and_evaluate_test(
     set_seed(config.seed)
     run_path = run_dir(config, runs_root)
     environment = load_json(run_path / "environment.json")
-    environment.update(model=config.model_name, model_revision=model.config._commit_hash)
+    environment.update(model=config.model_name, model_revision=model_revision(config.model_name))
     save_json(environment, run_path / "environment.json")
 
     sentences = first_abstracts(splits["test"], config.test_abstracts)

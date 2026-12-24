@@ -287,3 +287,11 @@ def test_outputs_to_bio_totals():
     assert predictions == [["B-MED"], ["O"]]
     assert totals == {"abstracts": 1, "sentences": 2, "parse_failures": 1, "mentions": 2,
                       "hallucinated": 1, "overlap": 0, "invalid_type": 0, "seconds": 2.0}
+
+
+def test_model_revision_comes_from_the_cache(monkeypatch):
+    import huggingface_hub
+    cache = {"org/model": "/cache/models--org--model/snapshots/abc123/config.json"}
+    monkeypatch.setattr(huggingface_hub, "try_to_load_from_cache", lambda name, file: cache.get(name))
+    assert llm.model_revision("org/model") == "abc123"
+    assert llm.model_revision("org/missing") is None
