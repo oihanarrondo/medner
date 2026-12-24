@@ -13,7 +13,10 @@ from __future__ import annotations
 import gzip
 import re
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas
 
 URL = "https://github.com/chanzuckerberg/MedMentions/raw/master/full/data"
 FILES = {
