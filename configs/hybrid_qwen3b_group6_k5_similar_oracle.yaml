@@ -1,0 +1,17 @@
+kind: hybrid
+name: hybrid_qwen3b_group6_k5_similar_oracle
+level: X-hybrid
+label_set: group6
+seed: 42
+model_name: Qwen/Qwen2.5-3B-Instruct
+load_in_4bit: true
+k_shot: 5
+shot_selection: similar
+group_description: examples
+test_abstracts: 150
+max_new_tokens: 512
+generation_batch_size: 16
+retriever_model: sentence-transformers/all-MiniLM-L6-v2
+encoder_run: z1_BiomedBERT_base_3e-5
+oracle_spans: true
+notes: "Gold MED spans: upper limit of the typing; same settings as z3_qwen3b_group6_k5_similar"

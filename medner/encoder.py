@@ -286,3 +286,31 @@ def test_once(
     predictions = predict(model, tokenizer, sentences, model.config.id2label, config.max_length, config.batch_size)
     save_predictions(sentences, predictions, run_path / "test_predictions.jsonl")
     return evaluate_test(run_path, [s["labels"] for s in sentences], predictions)
+
+
+def prediction_seconds(run_name: str, sentences: list[dict], runs_root: str | Path) -> float:
+    """Seconds a trained run needs to predict ``sentences`` (needs a GPU).
+
+    Measured the first time and saved in the run folder, e.g. test150_seconds.json
+    for the first 150 test abstracts; read from disk afterwards. Loading the model
+    is not included.
+    """
+    import time
+    from .runs import load_config, load_json, save_json
+
+    run_path = Path(runs_root) / run_name
+    path = run_path / f"test{len({s['pmid'] for s in sentences})}_seconds.json"
+    if not path.exists():
+        import torch
+        from transformers import AutoModelForTokenClassification, AutoTokenizer
+        config = load_config(run_path / "config.yaml")
+        model = AutoModelForTokenClassification.from_pretrained(run_path / "best_model").to("cuda")
+        tokenizer = AutoTokenizer.from_pretrained(run_path / "best_model")
+        args = (model.config.id2label, config.max_length, config.batch_size)
+        predict(model, tokenizer, sentences[:32], *args)   # warm-up, not measured (memory, CUDA kernels)
+        start = time.perf_counter()
+        predict(model, tokenizer, sentences, *args)
+        save_json({"seconds": time.perf_counter() - start}, path)
+        del model
+        torch.cuda.empty_cache()
+    return load_json(path)["seconds"]

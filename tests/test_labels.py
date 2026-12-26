@@ -55,3 +55,10 @@ def test_load_semgroup_names_has_groups_and_types(tmp_path):
     path.write_text("DISO|Disorders|T047|Disease or Syndrome\n", encoding="utf-8")
 
     assert labels.load_semgroup_names(path) == {"DISO": "Disorders", "T047": "Disease or Syndrome"}
+
+
+def test_group_to_group6():
+    from medner.labels import group_to_group6
+    seq = [["B-DISO", "I-DISO", "O", "B-CONC", "I-CONC", "B-UnknownGroup"]]
+    assert group_to_group6(seq) == [["B-DISO", "I-DISO", "O", "O", "O", "O"]]
+    assert group_to_group6(seq, "OTHER") == [["B-DISO", "I-DISO", "O", "B-OTHER", "I-OTHER", "B-OTHER"]]

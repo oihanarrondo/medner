@@ -74,6 +74,14 @@ class LLMConfig(BaseConfig):
 
 
 @dataclass
+class HybridConfig(LLMConfig):
+    """Encoder spans + LLM typing (exploration)."""
+
+    encoder_run: str = ""                        # MED run whose test predictions give the spans
+    oracle_spans: bool = False                   # True: gold spans instead (upper limit of the typing)
+
+
+@dataclass
 class QLoRAConfig(LLMConfig):
     """Fine-tuning the same LLM with QLoRA (exploration)."""
 
@@ -87,10 +95,13 @@ class QLoRAConfig(LLMConfig):
     gradient_accumulation_steps: int = 4
 
 
+CONFIG_KINDS = {"encoder": EncoderConfig, "llm": LLMConfig, "hybrid": HybridConfig, "qlora": QLoRAConfig}
+
+
 def load_config(path: str | Path) -> BaseConfig:
     """Read a YAML config and return the matching dataclass.
 
-    The YAML must have a ``kind`` key: ``encoder``, ``llm`` or ``qlora``.
+    The YAML must have a ``kind`` key, one of CONFIG_KINDS.
     Unknown keys should raise an error rather than be silently ignored
     (a typo like ``learnig_rate`` must not fall back to the default).
     """
@@ -99,14 +110,9 @@ def load_config(path: str | Path) -> BaseConfig:
         data = yaml.safe_load(f)
     
     kind = data.pop("kind", None)
-    if kind == "encoder":
-        return EncoderConfig(**data)
-    elif kind == "llm":
-        return LLMConfig(**data)
-    elif kind == "qlora":
-        return QLoRAConfig(**data)
-    else:
+    if kind not in CONFIG_KINDS:
         raise ValueError(f"Unknown config kind: {kind}")
+    return CONFIG_KINDS[kind](**data)
 
 
 def set_seed(seed: int) -> None:
@@ -147,11 +153,7 @@ def run_dir(config: BaseConfig, runs_root: str | Path) -> Path:
         run_path.mkdir(parents=True, exist_ok=False)
         save_json(log_environment(), run_path / "environment.json")
 
-        kind = (
-            "qlora" if isinstance(config, QLoRAConfig)
-            else "llm" if isinstance(config, LLMConfig)
-            else "encoder"
-        )
+        kind = next(kind for kind, cls in CONFIG_KINDS.items() if type(config) is cls)
         config_data = {"kind": kind, **config.__dict__}
         import yaml
         with open(run_path / "config.yaml", "w", encoding="utf-8") as f:
@@ -161,7 +163,7 @@ def run_dir(config: BaseConfig, runs_root: str | Path) -> Path:
 
 def log_environment() -> dict[str, Any]:
     """Return library versions (torch, transformers, datasets, seqeval, peft,
-    bitsandbytes), Python version, GPU name and the current date.
+    trl, bitsandbytes), Python version, GPU name and the current date.
 
     The README's versions table is filled from these files.
     """
@@ -182,6 +184,7 @@ def log_environment() -> dict[str, Any]:
         "datasets": version("datasets"),
         "seqeval": version("seqeval"),
         "peft": version("peft"),
+        "trl": version("trl"),
         "bitsandbytes": bnb_version,
         "gpu_name": gpu_name,
         "date": datetime.datetime.now().isoformat(),
@@ -236,6 +239,16 @@ def load_predictions(path: str | Path) -> list[dict]:
     return sentences
 
 
+def load_test_subset(run_name: str, sentences: list[dict], runs_root: str | Path) -> list[dict]:
+    """Saved test predictions of a run, only for ``sentences``: the FIRST ones of
+    test (data.first_abstracts). Encoders predict the whole test once, and this
+    is how they are compared with the LLMs on the same 150 abstracts."""
+    predictions = load_predictions(Path(runs_root) / run_name / "test_predictions.jsonl")[:len(sentences)]
+    if [p["tokens"] for p in predictions] != [s["tokens"] for s in sentences]:
+        raise ValueError(f"The test predictions of {run_name} do not start with these sentences")
+    return predictions
+
+
 def collect_results(runs_root: str | Path, split: str = "test") -> "pandas.DataFrame":
     """One row per run: name, level, label_set, model_name, seed, precision, recall, f1.
 
@@ -276,3 +289,22 @@ def best_run_per_model(results: "pandas.DataFrame", metric: str = "f1") -> dict[
     """
     best = results.loc[results.groupby("model_name")[metric].idxmax()]
     return dict(zip(best["model_name"], best["name"]))
+
+
+def aggregate_seeds(results: "pandas.DataFrame") -> "pandas.DataFrame":
+    """Join the seeds of each system: runs whose names differ only in the ``_s<seed>``
+    ending. One row per system, with "seeds" (how many), the mean of precision,
+    recall and f1, and "f1_std" (NaN with one seed)."""
+    import pandas as pd
+    from .evaluate import mean_std
+
+    rows = []
+    systems = results["name"].str.replace(r"_s\d+$", "", regex=True)
+    for system, group in results.groupby(systems, sort=False):
+        first = group.iloc[0]
+        rows.append({
+            "name": system, "level": first["level"], "label_set": first["label_set"], "seeds": len(group),
+            **{m: group[m].mean() for m in ("precision", "recall", "f1")},
+            "f1_std": mean_std(group["f1"].tolist())[1] if len(group) > 1 else float("nan"),
+        })
+    return pd.DataFrame(rows)

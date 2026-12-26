@@ -100,6 +100,23 @@ def convert(sentences: list[dict], label_set: str, type2group: dict[str, str]) -
     ]
 
 
+def group_to_group6(labels: list[list[str]], other: str = "O") -> list[list[str]]:
+    """Restrict BIO labels that are ALREADY at group level (B-DISO, B-CONC, ...)
+    to SIX_GROUPS, so a model trained on every group can be scored as group6.
+
+    Mentions of the other groups become "O", as in group6. With other="OTHER"
+    they stay as mentions of one extra class (B-OTHER): then an error in typing
+    is not confused with an undetected mention.
+    """
+    def restrict(label: str) -> str:
+        prefix, group = split_label(label)
+        if group is None or group in SIX_GROUPS:
+            return label
+        return "O" if other == "O" else f"{prefix}-{other}"
+
+    return [[restrict(label) for label in seq] for seq in labels]
+
+
 def label_list(sentences: list[dict]) -> list[str]:
     """Sorted list of every label in ``sentences`` ("O" included).
 

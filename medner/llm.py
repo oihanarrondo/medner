@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .labels import SIX_GROUPS
-from .runs import LLMConfig, QLoRAConfig
+from .runs import HybridConfig, LLMConfig, QLoRAConfig
 
 
 @dataclass
@@ -412,30 +412,41 @@ def llm_to_bio(tokens: list[str], mentions: list[Mention], label_set: str) -> tu
 # --------------------------------------------------------------------------
 # One Z3 run
 # --------------------------------------------------------------------------
+def load_descriptions(config: LLMConfig, train: list[dict], data_dir: str | Path) -> dict[str, str]:
+    """group_descriptions with the variant of ``config`` and the SemGroups.txt of
+    ``data_dir``. ``train`` has the original type labels."""
+    from .labels import load_semgroup_names, load_semgroups
+
+    path = Path(data_dir) / "SemGroups.txt"
+    return group_descriptions(
+        config.group_description, load_semgroups(path), train, load_semgroup_names(path)
+    )
+
+
+def select_shots(
+    config: LLMConfig, shots_train: list[dict], sentences: list[dict], cache_path: str | Path
+) -> list[list[dict]]:
+    """The shots of every sentence. Random shots are drawn once with config.seed,
+    so every sentence sees the same ones; similar shots are chosen per sentence
+    (``cache_path`` keeps the embeddings of ``shots_train``)."""
+    if config.k_shot > 0 and config.shot_selection == "similar":
+        retriever = SimilarShotRetriever(shots_train, config.retriever_model, cache_path)
+        return [retriever.get(s["tokens"], config.k_shot) for s in sentences]
+    return [select_shots_random(shots_train, config.k_shot, config.seed)] * len(sentences)
+
+
 def build_prompts(
     config: LLMConfig, sentences: list[dict], train: list[dict], data_dir: str | Path
 ) -> list[list[dict]]:
     """The prompt of every sentence, with the descriptions and shots of ``config``.
 
-    ``train`` has the original type labels. Random shots are drawn once with
-    config.seed, so every sentence sees the same ones; similar shots are chosen
-    per sentence.
+    ``train`` has the original type labels.
     """
-    from .labels import convert, load_semgroup_names, load_semgroups
+    from .labels import convert, load_semgroups
 
-    semgroups_path = Path(data_dir) / "SemGroups.txt"
-    type2group = load_semgroups(semgroups_path)
-    descriptions = group_descriptions(
-        config.group_description, type2group, train, load_semgroup_names(semgroups_path)
-    )
-    shots_train = convert(train, config.label_set, type2group)
-    if config.k_shot > 0 and config.shot_selection == "similar":
-        retriever = SimilarShotRetriever(
-            shots_train, config.retriever_model, Path(data_dir) / "shot_embeddings.npz"
-        )
-        shots = [retriever.get(s["tokens"], config.k_shot) for s in sentences]
-    else:
-        shots = [select_shots_random(shots_train, config.k_shot, config.seed)] * len(sentences)
+    descriptions = load_descriptions(config, train, data_dir)
+    shots_train = convert(train, config.label_set, load_semgroups(Path(data_dir) / "SemGroups.txt"))
+    shots = select_shots(config, shots_train, sentences, Path(data_dir) / "shot_embeddings.npz")
     return [
         build_prompt(s["tokens"], descriptions, sentence_shots, config.label_set)
         for s, sentence_shots in zip(sentences, shots)
@@ -477,6 +488,18 @@ def model_revision(model_name: str) -> str | None:
     return Path(path).parent.name if isinstance(path, str) else None
 
 
+def _start_run(config: LLMConfig, runs_root: str | Path) -> Path:
+    """Seed, create the run folder and note the model revision in environment.json."""
+    from .runs import load_json, run_dir, save_json, set_seed
+
+    set_seed(config.seed)
+    run_path = run_dir(config, runs_root)
+    environment = load_json(run_path / "environment.json")
+    environment.update(model=config.model_name, model_revision=model_revision(config.model_name))
+    save_json(environment, run_path / "environment.json")
+    return run_path
+
+
 def prompt_and_evaluate_test(
     config: LLMConfig, model, tokenizer, splits: dict[str, list[dict]],
     runs_root: str | Path, data_dir: str | Path,
@@ -492,14 +515,9 @@ def prompt_and_evaluate_test(
     from .data import first_abstracts
     from .evaluate import evaluate_test
     from .labels import convert, load_semgroups
-    from .runs import load_json, run_dir, save_json, save_predictions, set_seed
+    from .runs import save_json, save_predictions
 
-    set_seed(config.seed)
-    run_path = run_dir(config, runs_root)
-    environment = load_json(run_path / "environment.json")
-    environment.update(model=config.model_name, model_revision=model_revision(config.model_name))
-    save_json(environment, run_path / "environment.json")
-
+    run_path = _start_run(config, runs_root)
     sentences = first_abstracts(splits["test"], config.test_abstracts)
     messages = build_prompts(config, sentences, splits["train"], data_dir)
     rows = generate(model, tokenizer, sentences, messages, config, run_path / "llm_raw.jsonl")
@@ -511,20 +529,240 @@ def prompt_and_evaluate_test(
     return evaluate_test(run_path, [s["labels"] for s in gold], predictions)
 
 
+def test_once(
+    config: LLMConfig, model, tokenizer, splits: dict[str, list[dict]],
+    runs_root: str | Path, data_dir: str | Path,
+) -> dict:
+    """Test metrics of one LLM run (prompting, hybrid or QLoRA): computed and saved
+    the first time, read from disk afterwards, like encoder.test_once."""
+    from .runs import load_json
+
+    metrics_path = Path(runs_root) / config.name / "test_metrics.json"
+    if metrics_path.exists():
+        print(f"{config.name}: reading saved test metrics")
+        return load_json(metrics_path)
+    run = hybrid_and_evaluate_test if isinstance(config, HybridConfig) else prompt_and_evaluate_test
+    metrics = run(config, model, tokenizer, splits, runs_root, data_dir)
+    print(f"{config.name}: F1 = {100 * metrics['f1']:.2f}")
+    return metrics
+
+
 # --------------------------------------------------------------------------
 # Exploration 1: hybrid system
 # --------------------------------------------------------------------------
+TYPING_SYSTEM_PROMPT = """You are an expert annotator of biomedical text. The user gives you a sentence whose mentions are marked as [number: text]. Assign one type to every marked mention.
+
+Types:
+{types}
+
+Rules:
+- Answer ONLY with a JSON object from mention number to type: {{"1": "...", "2": "..."}}
+- Include every number exactly once.
+- Each type must be one of: {type_names}."""
+
+
+def mark_spans(tokens: list[str], spans: list[tuple[int, int]]) -> str:
+    """Sentence with numbered spans: "[1: Metformin] reduced [2: glucose]".
+    Spans must be sorted and must not overlap."""
+    parts, previous = [], 0
+    for number, (start, end) in enumerate(spans, 1):
+        parts += tokens[previous:start]
+        parts.append(f"[{number}: {' '.join(tokens[start:end])}]")
+        previous = end
+    return " ".join(parts + tokens[previous:])
+
+
+def typing_answer(groups: list[str], descriptions: dict[str, str]) -> str:
+    """Gold groups of a shot in the format the LLM must answer with:
+    '{"1": "CHEM", "2": "OTHER"}'. A group that is not in ``descriptions``
+    becomes "OTHER", or raises if "OTHER" is not in the prompt either."""
+    import json
+
+    answer = {}
+    for number, group in enumerate(groups, 1):
+        if group not in descriptions:
+            if "OTHER" not in descriptions:
+                raise ValueError(f"Shot has a type that is not in the prompt: {group!r}")
+            group = "OTHER"
+        answer[str(number)] = group
+    return json.dumps(answer)
+
+
+def build_typing_prompt(
+    tokens: list[str], spans: list[tuple[int, int]], descriptions: dict[str, str], shots: list[dict]
+) -> list[dict]:
+    """Chat messages asking for the type of each span. System message, then one
+    user/assistant pair per shot, then the sentence to annotate.
+
+    ``shots`` are train sentences converted to label_set "group", NOT "group6":
+    group6 turns the mentions outside the six groups into "O", so the shots
+    would never show an "OTHER".
+    """
+    from .evaluate import get_spans
+
+    system = TYPING_SYSTEM_PROMPT.format(
+        types="\n".join(f"- {name}: {text}" for name, text in descriptions.items()),
+        type_names=", ".join(descriptions),
+    )
+    messages = [{"role": "system", "content": system}]
+    for shot in shots:
+        gold = get_spans(shot["labels"])
+        shot_spans = [(start, end) for start, end, _ in gold]
+        messages.append({"role": "user", "content": mark_spans(shot["tokens"], shot_spans)})
+        messages.append(
+            {"role": "assistant", "content": typing_answer([group for _, _, group in gold], descriptions)}
+        )
+    messages.append({"role": "user", "content": mark_spans(tokens, spans)})
+    return messages
+
+
+def parse_typing_output(
+    raw: str, n_spans: int, descriptions: dict[str, str], fallback: str
+) -> tuple[list[str], dict]:
+    """Raw answer -> one group per span, plus counts of the spans that got ``fallback``:
+      - missing: the answer has no entry for that number
+      - invalid_type: the entry is not a type of ``descriptions``
+
+    Reads the "number": "type" pairs one by one instead of the whole JSON, so an
+    answer cut off at max_new_tokens only loses its last spans.
+    """
+    import re
+
+    answer = {int(number): group for number, group in re.findall(r'"?(\d+)"?\s*:\s*"([^"]*)"', raw)}
+    stats = {"missing": 0, "invalid_type": 0}
+    groups = []
+    for number in range(1, n_spans + 1):
+        group = answer.get(number)
+        if group not in descriptions:
+            stats["missing" if group is None else "invalid_type"] += 1
+            group = fallback
+        groups.append(group)
+    return groups, stats
+
+
 def type_spans_with_llm(
-    model, tokenizer, tokens: list[str], spans: list[tuple[int, int]], descriptions: dict[str, str], config: LLMConfig
-) -> list[str]:
+    model, tokenizer, sentences: list[dict], spans: list[list[tuple[int, int]]],
+    descriptions: dict[str, str], shots: list[list[dict]], config: LLMConfig, raw_path: str | Path,
+    fallback: str,
+) -> tuple[list[list[str]], dict]:
     """Hybrid: the Z1 encoder found the spans (MED), the LLM only assigns each
-    span a group. Return one group per span.
+    span a group. Return one group per span (same shape as ``spans``) and totals:
+    sentences, spans, missing, invalid_type and generation seconds.
+
+    ``fallback`` is the group of a span without a valid answer, e.g. the most
+    frequent one in train. "OTHER" is returned as it is: turn it into "O" when
+    writing BIO labels.
+
+    Sentences without spans are not sent to the LLM, so sentence_index in
+    ``raw_path`` counts only the sentences that have spans.
 
     Compare with the Z2 encoder trained on the same groups: is the error now
     mostly in boundaries (encoder) or in typing (LLM)?
     """
-    # TODO
-    raise NotImplementedError
+    from collections import Counter
+
+    if fallback not in descriptions:
+        raise ValueError(f"fallback {fallback!r} is not one of the types: {list(descriptions)}")
+    if not len(sentences) == len(spans) == len(shots):
+        raise ValueError("sentences, spans and shots must have the same length")
+
+    with_spans = [i for i, sentence_spans in enumerate(spans) if sentence_spans]
+    messages = [
+        build_typing_prompt(sentences[i]["tokens"], spans[i], descriptions, shots[i]) for i in with_spans
+    ]
+    rows = generate(model, tokenizer, [sentences[i] for i in with_spans], messages, config, raw_path)
+
+    groups, counts = [[] for _ in sentences], Counter()
+    for i, row in zip(with_spans, rows, strict=True):
+        groups[i], stats = parse_typing_output(row["raw"], len(spans[i]), descriptions, fallback)
+        counts.update(stats)
+    totals = {
+        "sentences": len(with_spans),
+        "spans": sum(map(len, spans)),
+        "missing": counts["missing"],
+        "invalid_type": counts["invalid_type"],
+        "seconds": sum(row["seconds"] for row in rows),
+    }
+    return groups, totals
+
+
+def hybrid_predict(
+    config: HybridConfig, model, tokenizer, sentences: list[dict], spans: list[list[tuple[int, int]]],
+    train: list[dict], data_dir: str | Path, raw_path: str | Path,
+) -> tuple[list[list[str]], dict]:
+    """BIO labels of the hybrid: ``spans`` typed by the LLM as one of the six groups
+    or OTHER, plus the totals of type_spans_with_llm. ``train`` has the original labels.
+
+    OTHER is kept (B-OTHER); labels.group_to_group6 turns it into "O". It is also
+    the fallback of spans without a valid answer: almost half of the train
+    mentions are outside the six groups, so it is the most frequent answer.
+    """
+    from .evaluate import get_spans
+    from .labels import convert, load_semgroups
+
+    descriptions = {
+        **load_descriptions(config, train, data_dir),
+        "OTHER": "Any concept that does not fit the types above.",
+    }
+    # "group", not "group6", so the shots also show OTHER. Without mentions there is nothing to show
+    shots_train = convert(train, "group", load_semgroups(Path(data_dir) / "SemGroups.txt"))
+    shots_train = [s for s in shots_train if get_spans(s["labels"])]
+    shots = select_shots(config, shots_train, sentences, Path(data_dir) / "shot_embeddings_typing.npz")
+
+    groups, totals = type_spans_with_llm(
+        model, tokenizer, sentences, spans, descriptions, shots, config, raw_path, fallback="OTHER"
+    )
+    predictions = []
+    for sentence, sentence_spans, sentence_groups in zip(sentences, spans, groups, strict=True):
+        labels = ["O"] * len(sentence["tokens"])
+        for (start, end), group in zip(sentence_spans, sentence_groups, strict=True):
+            labels[start:end] = [f"B-{group}"] + [f"I-{group}"] * (end - start - 1)
+        predictions.append(labels)
+    return predictions, totals
+
+
+def hybrid_and_evaluate_test(
+    config: HybridConfig, model, tokenizer, splits: dict[str, list[dict]],
+    runs_root: str | Path, data_dir: str | Path,
+) -> dict:
+    """One hybrid run on the first config.test_abstracts test abstracts, with the
+    same files and group6 evaluation as prompt_and_evaluate_test.
+
+    The spans are the saved test predictions of config.encoder_run or, with
+    config.oracle_spans, the gold MED ones (NOT the group6 ones: those would tell
+    the LLM which mentions are outside the six groups).
+
+    typing_predictions.jsonl also keeps the mentions of the other groups, as
+    OTHER in both gold and predictions. Use it for the error analysis: in
+    group6 an LLM answer of OTHER looks like a mention the encoder missed.
+    """
+    from .data import first_abstracts
+    from .evaluate import evaluate_test, get_spans
+    from .labels import convert, group_to_group6, load_semgroups
+    from .runs import load_test_subset, save_json, save_predictions
+
+    if config.label_set != "group6":
+        raise ValueError(f"The hybrid is evaluated with group6, not {config.label_set!r}")
+    run_path = _start_run(config, runs_root)
+    sentences = first_abstracts(splits["test"], config.test_abstracts)
+    if config.oracle_spans:
+        span_labels = [s["labels"] for s in convert(sentences, "med", {})]
+    else:
+        span_labels = [p["pred_labels"] for p in load_test_subset(config.encoder_run, sentences, runs_root)]
+    spans = [[(start, end) for start, end, _ in get_spans(labels)] for labels in span_labels]
+
+    predictions, totals = hybrid_predict(
+        config, model, tokenizer, sentences, spans, splits["train"], data_dir, run_path / "llm_raw.jsonl"
+    )
+    totals = {"abstracts": len({s["pmid"] for s in sentences}), **totals}
+
+    gold = convert(sentences, "group", load_semgroups(Path(data_dir) / "SemGroups.txt"))
+    gold_labels = [s["labels"] for s in gold]
+    for other, name in (("OTHER", "typing_predictions.jsonl"), ("O", "test_predictions.jsonl")):
+        rows = [{**s, "labels": l} for s, l in zip(gold, group_to_group6(gold_labels, other))]
+        save_predictions(rows, group_to_group6(predictions, other), run_path / name)
+    save_json(totals, run_path / "llm_stats.json")
+    return evaluate_test(run_path, group_to_group6(gold_labels), group_to_group6(predictions))
 
 
 # --------------------------------------------------------------------------
@@ -536,15 +774,99 @@ def build_sft_dataset(train: list[dict], config: QLoRAConfig, descriptions: dict
 
     Use the SAME prompt as zero-shot prompting, so the only difference between
     the two systems is the adaptation (prompting vs fine-tuning).
+
+    ``train`` must ALREADY be converted to config.label_set. Returns a Dataset
+    with "prompt" and "completion" columns: with that format SFTTrainer computes
+    the loss only on the answer, not on the prompt.
     """
-    # TODO
-    raise NotImplementedError
+    import random
+    from datasets import Dataset
+    from .evaluate import get_spans
+
+    if config.k_shot != 0:
+        raise ValueError("QLoRA trains with the zero-shot prompt; set k_shot: 0")
+    allowed = MED_DESCRIPTIONS if config.label_set == "med" else descriptions
+    unknown = {label for s in train for _, _, label in get_spans(s["labels"])} - allowed.keys()
+    if unknown:
+        raise ValueError(
+            f"Train has types that are not in the prompt: {sorted(unknown)}; "
+            f"convert it to label_set={config.label_set!r} first (labels.convert)"
+        )
+
+    sample = random.Random(config.seed).sample(train, min(config.train_sentences, len(train)))
+    return Dataset.from_list([
+        {
+            "prompt": build_prompt(s["tokens"], descriptions, [], config.label_set),
+            "completion": [{"role": "assistant", "content": mentions_to_json(s)}],
+        }
+        for s in sample
+    ])
 
 
 def train_qlora(config: QLoRAConfig, sft_dataset, output_dir: str | Path):
     """Attach LoRA adapters to the 4-bit model (peft) and train (trl SFTTrainer).
 
-    Save only the adapter to Drive. Return the path.
+    Save only the adapter to Drive. Return the path (``output_dir/adapter``).
+
+    If the adapter already exists it is not trained again. Checkpoints are kept in
+    ``output_dir/checkpoints`` during training, so it continues after a Colab
+    disconnect, and are deleted at the end. The loss goes to train_log.json.
+
+    To evaluate: load_qlora, then test_once. Restart the runtime first if the
+    GPU is full.
     """
-    # TODO
-    raise NotImplementedError
+    import shutil
+    from peft import LoraConfig
+    from transformers.trainer_utils import get_last_checkpoint
+    from trl import SFTConfig, SFTTrainer
+    from .runs import save_json, set_seed
+
+    output_dir = Path(output_dir)
+    adapter_path = output_dir / "adapter"
+    if (adapter_path / "adapter_config.json").exists():
+        return adapter_path
+
+    set_seed(config.seed)   # before the trainer: LoRA weights are initialised randomly
+    model, tokenizer = load_llm(config)
+    checkpoints = output_dir / "checkpoints"
+    trainer = SFTTrainer(
+        model=model,
+        processing_class=tokenizer,
+        train_dataset=sft_dataset,
+        peft_config=LoraConfig(
+            r=config.lora_r,
+            lora_alpha=config.lora_alpha,
+            lora_dropout=config.lora_dropout,
+            target_modules="all-linear",   # as in the QLoRA paper
+            task_type="CAUSAL_LM",
+        ),
+        args=SFTConfig(
+            output_dir=str(checkpoints),
+            num_train_epochs=config.num_epochs,
+            learning_rate=config.learning_rate,
+            per_device_train_batch_size=config.batch_size,
+            gradient_accumulation_steps=config.gradient_accumulation_steps,
+            fp16=True,         # the T4 has no native bf16, which is trl's default
+            max_length=None,   # the default (1024) would cut the answers of long examples
+            save_strategy="steps",
+            save_steps=50,
+            save_total_limit=1,
+            seed=config.seed,
+            report_to="none",
+        ),
+    )
+    last_checkpoint = get_last_checkpoint(str(checkpoints)) if checkpoints.exists() else None
+    trainer.train(resume_from_checkpoint=last_checkpoint)
+
+    save_json(trainer.state.log_history, output_dir / "train_log.json")
+    trainer.model.save_pretrained(str(adapter_path))
+    shutil.rmtree(checkpoints, ignore_errors=True)
+    return adapter_path
+
+
+def load_qlora(config: QLoRAConfig, adapter_path: str | Path):
+    """(model, tokenizer) of load_llm with the trained adapter on top, for generation."""
+    from peft import PeftModel
+
+    model, tokenizer = load_llm(config)
+    return PeftModel.from_pretrained(model, str(adapter_path)).eval(), tokenizer

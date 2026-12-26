@@ -156,3 +156,43 @@ def test_best_run_per_model_picks_highest_metric_and_first_on_ties():
 
     assert runs.best_run_per_model(results) == {"a": "a_2", "b": "b_1"}
     assert runs.best_run_per_model(results, metric="recall") == {"a": "a_1", "b": "b_2"}
+
+
+def test_every_repo_config_loads_and_matches_its_file_name():
+    from pathlib import Path
+    from medner import runs
+    paths = sorted((Path(__file__).parent.parent / "configs").glob("*.yaml"))
+    configs = {path.stem: runs.load_config(path) for path in paths}
+    assert all(config.name == stem for stem, config in configs.items())
+    assert all(config.encoder_run in configs for config in configs.values() if isinstance(config, runs.HybridConfig))
+
+
+def test_run_dir_keeps_the_hybrid_kind(tmp_path):
+    from medner import runs
+    config = runs.HybridConfig(name="h", level="X-hybrid", label_set="group6", encoder_run="z1", oracle_spans=True)
+    path = runs.run_dir(config, tmp_path)
+    assert runs.load_config(path / "config.yaml") == config
+    assert runs.run_dir(config, tmp_path) == path
+
+
+def test_load_test_subset_checks_the_sentences(tmp_path):
+    import pytest
+    from medner import runs
+    test = [{"pmid": str(i), "tokens": [str(i)], "labels": ["O"]} for i in range(3)]
+    (tmp_path / "r").mkdir()
+    runs.save_predictions(test, [["O"]] * 3, tmp_path / "r" / "test_predictions.jsonl")
+    assert [p["pmid"] for p in runs.load_test_subset("r", test[:2], tmp_path)] == ["0", "1"]
+    with pytest.raises(ValueError, match="do not start"):
+        runs.load_test_subset("r", test[1:], tmp_path)
+
+
+def test_aggregate_seeds():
+    import pandas as pd
+    import pytest
+    from medner import runs
+    row = {"level": "Z1", "label_set": "med", "precision": 0.5, "recall": 0.5}
+    table = runs.aggregate_seeds(pd.DataFrame(
+        [{"name": n, "f1": f, **row} for n, f in [("a", 0.6), ("a_s1", 0.7), ("a_s2", 0.8), ("b", 0.4)]]))
+    assert table["name"].tolist() == ["a", "b"] and table["seeds"].tolist() == [3, 1]
+    assert table["f1"].tolist() == pytest.approx([0.7, 0.4])
+    assert table["f1_std"][0] == pytest.approx(0.1) and pd.isna(table["f1_std"][1])

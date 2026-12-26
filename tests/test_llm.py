@@ -4,14 +4,26 @@ import pytest
 from medner import llm
 
 
-@pytest.mark.skip(reason="TODO")
 def test_parse_llm_output_with_code_fence():
     """```json [...] ``` wrapped in prose still parses."""
+    raw = (
+        "Here are the mentions:\n```json\n"
+        '[{"text": "aspirin", "type": "CHEM"},\n {"text": "pain", "type": "DISO"}]\n'
+        "```\nLet me know if you need more."
+    )
+    mentions, parse_ok = llm.parse_llm_output(raw)
+    assert parse_ok
+    assert mentions == [llm.Mention("aspirin", "CHEM"), llm.Mention("pain", "DISO")]
 
 
-@pytest.mark.skip(reason="TODO")
-def test_parse_llm_output_truncated():
+@pytest.mark.parametrize("raw", [
+    '[{"text": "aspirin", "type": "CHEM"}, {"text": "pa',
+    # A "]" inside a mention looks like the end of the list, but it is not valid JSON
+    '[{"text": "[3H] thymidine", "type": "CHEM"}, {"text": "pa',
+])
+def test_parse_llm_output_truncated(raw):
     """JSON cut off at max_new_tokens -> parse_ok False, no exception."""
+    assert llm.parse_llm_output(raw) == ([], False)
 
 
 def to_bio(tokens, *mentions, label_set="group6"):
@@ -295,3 +307,131 @@ def test_model_revision_comes_from_the_cache(monkeypatch):
     monkeypatch.setattr(huggingface_hub, "try_to_load_from_cache", lambda name, file: cache.get(name))
     assert llm.model_revision("org/model") == "abc123"
     assert llm.model_revision("org/missing") is None
+
+
+def test_build_typing_prompt_shots_use_the_answer_format():
+    descriptions = {"CHEM": "Drugs.", "OTHER": "Anything else."}
+    shot = {"tokens": ["Aspirin", "in", "New", "York"], "labels": ["B-CHEM", "O", "B-GEOG", "I-GEOG"]}
+    messages = llm.build_typing_prompt(["Oral", "metformin", "works"], [(1, 2)], descriptions, [shot])
+
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+    assert [m["content"] for m in messages[1:]] == [
+        "[1: Aspirin] in [2: New York]",
+        '{"1": "CHEM", "2": "OTHER"}',
+        "Oral [1: metformin] works",
+    ]
+    # Zero-shot: only the system message and the sentence
+    assert len(llm.build_typing_prompt(["metformin"], [(0, 1)], descriptions, [])) == 2
+
+
+def test_build_typing_prompt_rejects_unknown_group_without_other():
+    shot = {"tokens": ["York"], "labels": ["B-GEOG"]}
+    with pytest.raises(ValueError, match="GEOG"):
+        llm.build_typing_prompt(["metformin"], [(0, 1)], {"CHEM": "Drugs."}, [shot])
+
+
+TYPES = {"CHEM": "Drugs.", "DISO": "Disorders.", "OTHER": "Anything else."}
+
+
+@pytest.mark.parametrize("raw, groups, missing, invalid", [
+    ('```json\n{"1": "CHEM", "2": "DISO"}\n```', ["CHEM", "DISO"], 0, 0),
+    ('{"2": "DISO"}', ["OTHER", "DISO"], 1, 0),        # a skipped span does not shift the rest
+    ('{"1": "CHEM", "2": "DI', ["CHEM", "OTHER"], 1, 0),  # cut off at max_new_tokens
+    ('{"1": "DRUG", "2": "DISO", "3": "CHEM"}', ["OTHER", "DISO"], 0, 1),
+    ("I cannot help with that.", ["OTHER", "OTHER"], 2, 0),
+])
+def test_parse_typing_output(raw, groups, missing, invalid):
+    assert llm.parse_typing_output(raw, 2, TYPES, "OTHER") == (
+        groups, {"missing": missing, "invalid_type": invalid}
+    )
+
+
+def test_type_spans_with_llm_keeps_sentences_aligned(monkeypatch, tmp_path):
+    """Sentences without spans are not generated, but keep their (empty) place."""
+    sentences = [{"pmid": str(i), "tokens": t.split()} for i, t in enumerate(["aspirin helps", "so it is", "flu"])]
+    prompts = []
+
+    def fake_generate(model, tokenizer, sentences, messages, config, raw_path):
+        prompts.extend(m[-1]["content"] for m in messages)
+        return [{"raw": raw, "seconds": 0.5} for raw in ('{"1": "CHEM"}', "{}")]
+
+    monkeypatch.setattr(llm, "generate", fake_generate)
+    args = (None, None, sentences, [[(0, 1)], [], [(0, 1)]], TYPES, [[], [], []], None, tmp_path / "raw.jsonl")
+    groups, totals = llm.type_spans_with_llm(*args, fallback="DISO")
+
+    assert prompts == ["[1: aspirin] helps", "[1: flu]"]
+    assert groups == [["CHEM"], [], ["DISO"]]
+    assert totals == {"sentences": 2, "spans": 2, "missing": 1, "invalid_type": 0, "seconds": 1.0}
+    with pytest.raises(ValueError, match="fallback"):
+        llm.type_spans_with_llm(*args, fallback="LIVB")
+
+
+def qlora_config(**kwargs):
+    from medner.runs import QLoRAConfig
+    return QLoRAConfig(name="q", level="X-qlora", label_set="group6", **kwargs)
+
+
+def test_build_sft_dataset_uses_the_zero_shot_prompt():
+    train = [{"pmid": str(i), "tokens": ["flu", str(i)], "labels": ["B-DISO", "O"]} for i in range(10)]
+    dataset = llm.build_sft_dataset(train, qlora_config(train_sentences=4), TYPES)
+
+    assert len(dataset) == 4
+    assert dataset.to_list() == llm.build_sft_dataset(train, qlora_config(train_sentences=4), TYPES).to_list()
+    example = dataset[0]
+    tokens = example["prompt"][-1]["content"].split()
+    assert example["prompt"] == llm.build_prompt(tokens, TYPES, [], "group6")
+    assert example["completion"] == [{"role": "assistant", "content": '[{"text": "flu", "type": "DISO"}]'}]
+
+
+def test_build_sft_dataset_rejects_wrong_input():
+    train = [{"pmid": "1", "tokens": ["flu"], "labels": ["B-T047"]}]
+    with pytest.raises(ValueError, match="T047"):
+        llm.build_sft_dataset(train, qlora_config(), TYPES)
+    with pytest.raises(ValueError, match="k_shot"):
+        llm.build_sft_dataset([], qlora_config(k_shot=1), TYPES)
+
+
+def test_hybrid_run_end_to_end(tmp_path, monkeypatch):
+    """Z1 spans typed by a fake LLM: OTHER is "O" in group6 but kept in typing_predictions."""
+    import dataclasses
+    from medner import runs
+
+    (tmp_path / "SemGroups.txt").write_text(
+        "DISO|Disorders|T047|Disease\nCHEM|Chemicals|T109|Organic Chemical\nCONC|Concepts|T080|Qualitative\n")
+    train = [{"pmid": "0", "tokens": ["flu"], "labels": ["B-T047"]}]
+    test = [
+        {"pmid": "1", "tokens": ["aspirin", "treats", "severe", "flu"], "labels": ["B-T109", "O", "B-T080", "B-T047"]},
+        {"pmid": "2", "tokens": ["so"], "labels": ["O"]},
+        {"pmid": "3", "tokens": ["ignored"], "labels": ["O"]},
+    ]
+    (tmp_path / "z1").mkdir()
+    med = [{**s, "labels": [l[:2] + "MED" if l != "O" else l for l in s["labels"]]} for s in test]
+    # Z1 misses "aspirin"
+    runs.save_predictions(med, [["O", "O", "B-MED", "B-MED"], ["O"], ["O"]], tmp_path / "z1" / "test_predictions.jsonl")
+
+    prompts = []
+    def fake_generate(model, tokenizer, sentences, messages, config, raw_path):
+        prompts.extend(m[-1]["content"] for m in messages)
+        answers = {"aspirin treats [1: severe] [2: flu]": '{"1": "OTHER", "2": "DISO"}',
+                   "[1: aspirin] treats [2: severe] [3: flu]": '{"1": "CHEM", "2": "DISO", "3": "DISO"}'}
+        return [{"raw": answers[m[-1]["content"]], "seconds": 1.0} for m in messages]
+    monkeypatch.setattr(llm, "generate", fake_generate)
+    monkeypatch.setattr(llm, "group_descriptions", lambda *a, **k: {g: g for g in llm.SIX_GROUPS})
+
+    config = runs.HybridConfig(name="h", level="X-hybrid", label_set="group6", test_abstracts=2, encoder_run="z1",
+                               model_name="org/model")
+    args = (None, None, {"train": train, "test": test}, tmp_path, tmp_path)
+    metrics = llm.test_once(config, *args)
+    assert (metrics["precision"], metrics["recall"]) == (1.0, 0.5)
+    rows = runs.load_predictions(tmp_path / "h" / "test_predictions.jsonl")
+    assert rows[0]["gold_labels"] == ["B-CHEM", "O", "O", "B-DISO"]
+    assert rows[0]["pred_labels"] == ["O", "O", "O", "B-DISO"]
+    typed = runs.load_predictions(tmp_path / "h" / "typing_predictions.jsonl")
+    assert typed[0]["gold_labels"] == ["B-CHEM", "O", "B-OTHER", "B-DISO"]
+    assert typed[0]["pred_labels"] == ["O", "O", "B-OTHER", "B-DISO"]
+    assert runs.load_json(tmp_path / "h" / "llm_stats.json")["abstracts"] == 2
+
+    assert llm.test_once(config, *args) == metrics and len(prompts) == 1   # second time: from disk
+    oracle = llm.test_once(dataclasses.replace(config, name="o", oracle_spans=True), *args)
+    assert prompts[-1] == "[1: aspirin] treats [2: severe] [3: flu]"
+    assert (round(oracle["precision"], 3), oracle["recall"]) == (0.667, 1.0)

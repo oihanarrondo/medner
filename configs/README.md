@@ -11,7 +11,7 @@ Naming: `<level>_<model-short>_<labelset>_<what-varies>[_s<seed>]`
 | 01_z1 | 2 models × 3 learning rates (2e-5, 3e-5, 5e-5), `label_set: med` |
 | 02_z2 | best Z1 model × `group`, `type` (G1 is the Z1 run itself) |
 | 03_z3 | encoder baseline `group6`; LLM k = 0/1/3/5 × random/similar |
-| 04_hybrid | LLM typing on top of the best Z1 run |
+| 04_hybrid | LLM typing on top of the best Z1 run: k = 0 / 5 similar × Z1 / oracle spans |
 | 05_qlora | one QLoRA run (+ its evaluation) |
 
 Same epochs and batch size for both Z1 models: the brief asks for the same
