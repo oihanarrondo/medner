@@ -435,3 +435,27 @@ def test_hybrid_run_end_to_end(tmp_path, monkeypatch):
     oracle = llm.test_once(dataclasses.replace(config, name="o", oracle_spans=True), *args)
     assert prompts[-1] == "[1: aspirin] treats [2: severe] [3: flu]"
     assert (round(oracle["precision"], 3), oracle["recall"]) == (0.667, 1.0)
+
+
+def test_generate_splits_batches_that_do_not_fit(tmp_path):
+    import torch
+
+    class SmallGPU(FakeModel):
+        def __init__(self, max_width, max_batch):
+            super().__init__()
+            self.max_width, self.max_batch = max_width, max_batch
+
+        def generate(self, input_ids, **kwargs):
+            if input_ids.shape[1] > self.max_width and len(input_ids) > self.max_batch:
+                raise torch.OutOfMemoryError("CUDA out of memory")
+            return super().generate(input_ids, **kwargs)
+
+    # Only the long prompts are split; the short ones keep the batch size of the config (2)
+    model = SmallGPU(max_width=2, max_batch=1)
+    rows = run_generate(model, tmp_path / "raw.jsonl", texts=("a", "bbb", "cccc", "d"))
+    assert [r["raw"] for r in rows] == ["A", "BBB", "CCCC", "D"]
+    assert model.batches == [["cccc"], ["bbb"], ["a", "d"]]
+    assert len((tmp_path / "raw.jsonl").read_text().splitlines()) == 4
+
+    with pytest.raises(torch.OutOfMemoryError):   # not even one prompt fits
+        run_generate(SmallGPU(max_width=0, max_batch=0), tmp_path / "other.jsonl")

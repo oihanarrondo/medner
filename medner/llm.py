@@ -296,6 +296,10 @@ def generate(
     one file must never mix the outputs of two prompts.
 
     ``seconds`` is the time of the batch divided by its size.
+
+    A batch that does not fit in the GPU is split in two and tried again (the
+    failed attempt is not timed). Only the longest prompts need it, so the next
+    batches start again from config.generation_batch_size.
     """
     import hashlib
     import json
@@ -316,9 +320,10 @@ def generate(
     pending = sorted((i for i in range(len(prompts)) if i not in rows), key=lambda i: -len(prompts[i]))
     tokenizer.padding_side = "left"   # the answer must start right after the prompt
     size = config.generation_batch_size
-    for start in tqdm(range(0, len(pending), size), desc=config.name):
-        batch = pending[start:start + size]
-        started = time.perf_counter()
+    batches = [pending[start:start + size] for start in range(0, len(pending), size)][::-1]   # a stack
+    progress = tqdm(total=len(pending), desc=config.name)
+
+    def answer(batch: list[int]) -> list[str]:
         # The chat template already contains the special tokens
         inputs = tokenizer(
             [prompts[i] for i in batch], padding=True, add_special_tokens=False, return_tensors="pt"
@@ -333,7 +338,23 @@ def generate(
                 temperature=None, top_p=None, top_k=None, repetition_penalty=1.0,
                 pad_token_id=tokenizer.pad_token_id,
             )
-        texts = tokenizer.batch_decode(output[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+        return tokenizer.batch_decode(output[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+    while batches:
+        batch = batches.pop()
+        started = time.perf_counter()
+        try:
+            texts = answer(batch)
+        except torch.OutOfMemoryError:
+            if len(batch) == 1:
+                raise
+            texts = None
+        if texts is None:   # outside "except": there the error still holds the tensors of the failed batch
+            torch.cuda.empty_cache()
+            half = len(batch) // 2
+            print(f"{config.name}: {len(batch)} prompts do not fit in the GPU, trying {len(batch) - half}")
+            batches += [batch[half:], batch[:half]]
+            continue
         seconds = (time.perf_counter() - started) / len(batch)
         with open(raw_path, "a", encoding="utf-8") as f:
             for i, text in zip(batch, texts, strict=True):
@@ -342,6 +363,8 @@ def generate(
                     "raw": text, "seconds": seconds,
                 }
                 f.write(json.dumps(rows[i], ensure_ascii=False) + "\n")
+        progress.update(len(batch))
+    progress.close()
     return [rows[i] for i in range(len(messages))]
 
 
