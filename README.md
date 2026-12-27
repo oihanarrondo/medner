@@ -61,7 +61,7 @@ Colab opens a copy: to keep edits, use File → Save a copy in GitHub.
 |---|---|---|---|---|---|
 | 1 | `00_data.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/00_data.ipynb) | no | 10min | n/a |
 | 2 | `01_z1_encoders.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/01_z1_encoders.ipynb) | T4 | 2h | 00 |
-| 3 | `02_z2_granularity.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/02_z2_granularity.ipynb) | T4 | 45min | 01 |
+| 3 | `02_z2_granularity.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/02_z2_granularity.ipynb) | T4 | 2h15 | 01 |
 | 4 | `03_z3_prompting.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/03_z3_prompting.ipynb) | T4 | 14h | 01, 02 |
 | 5 | `04_exp_hybrid.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/04_exp_hybrid.ipynb) | T4 | TODO | 01, 02, 03 |
 | 6 | `05_exp_qlora.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/05_exp_qlora.ipynb) | T4 | TODO | 03 |
@@ -72,7 +72,7 @@ restarted after Colab disconnects.
 
 ## Reproducibility
 
-- **Seeds:** TODO (default 42; extra seeds listed per experiment).
+- **Seeds:** 42 by default. Z2 (G1, G2, G3) also uses seeds 1 and 2 (`_s1`, `_s2` runs) and reports mean ± sample std.
 - **Test set:** used once per system. `evaluate.evaluate_test` refuses to overwrite existing test metrics.
 - **LLM:** temperature 0, exact model id and revision in each run's `environment.json`, raw outputs in `llm_raw.jsonl`.
 - **Versions:** TODO (fill from `environment.json`, see `06_results`).
