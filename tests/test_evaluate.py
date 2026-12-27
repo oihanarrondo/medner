@@ -148,6 +148,9 @@ def test_scores_by_subtokens_bins_and_exact_match():
     assert table["recall", "m2"].dropna().to_dict() == {"<= 1": 1.0, "(1.5, 2]": 1.0}
     assert table["precision", "m1"].dropna().to_dict() == {"<= 1": 1.0, "(2, 3]": 0.0}
     assert table["precision", "m2"].dropna().to_dict() == {"<= 1": 1.0, "(1.5, 2]": 0.5}
+    # m1's boundary error lowers TWO bins: missed gold in (1.5, 2], wrong prediction in (2, 3]
+    assert table["f1", "m1"].dropna().to_dict() == pytest.approx({"<= 1": 2 / 3, "(1.5, 2]": 0.0, "(2, 3]": 0.0})
+    assert table["f1", "m2"].dropna().to_dict() == pytest.approx({"<= 1": 1.0, "(1.5, 2]": 2 / 3})
 
 
 def test_scores_by_subtokens_adds_up_to_span_metrics():
@@ -169,6 +172,8 @@ def test_scores_by_subtokens_adds_up_to_span_metrics():
     for metric, count in [("recall", "gold"), ("precision", "m")]:
         weights = table["count", count]
         assert (table[metric, "m"] * weights).sum() / weights.sum() == pytest.approx(overall[metric])
+    weights = table["count", "gold"] + table["count", "m"]
+    assert (table["f1", "m"] * weights).sum() / weights.sum() == pytest.approx(overall["f1"])
 
 
 def test_scores_by_subtokens_without_mentions():
@@ -177,7 +182,7 @@ def test_scores_by_subtokens_without_mentions():
     table = evaluate.scores_by_subtokens(predictions, LetterTokenizer())
 
     assert table["count"].to_numpy().sum() == 0
-    assert table[["recall", "precision"]].isna().all(axis=None)
+    assert table[["recall", "precision", "f1"]].isna().all(axis=None)
 
 
 def test_scores_by_subtokens_rejects_different_sentences():

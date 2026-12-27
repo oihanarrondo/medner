@@ -1,5 +1,5 @@
 """Figures of the report. Every function returns a matplotlib figure and reads
-nothing from disk, so notebooks 03 and 06 draw exactly the same figure."""
+nothing from disk, so the notebooks draw exactly the same figure."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -44,6 +44,26 @@ def few_shot_curve(llm_f1: dict[str, dict[str, dict[int, float]]], encoder_f1: d
     axes[0].set_ylabel("F1 (span zehatza)", color=MUTED)
     handles, names = axes[0].get_legend_handles_labels()
     fig.legend(handles, names, loc="outside upper center", ncols=3, frameon=False)
+    return fig
+
+
+def f1_by_subtokens(table: "pandas.DataFrame"):
+    """F1 per bin of subtokens per word, one line per model, from
+    evaluate.scores_by_subtokens. Under each bin, its number of gold mentions."""
+    import matplotlib.pyplot as plt
+
+    colors = ["#257de0", "#f47230"]
+    f1 = 100 * table["f1"]
+    fig, ax = plt.subplots(figsize=(5, 3.6), layout="constrained")
+    for color, model in zip(colors, f1.columns, strict=True):
+        ax.plot(range(len(f1)), f1[model], color=color, linewidth=2, marker="o", markersize=8,
+                markeredgecolor="white", markeredgewidth=2, label=model)
+    ax.set_xticks(range(len(f1)), [f"{name}\nn={n}" for name, n in table["count", "gold"].items()])
+    ax.set_xlabel("Azpi-tokenak hitzeko, batez beste (n: urrezko aipamenak)", color=MUTED)
+    ax.set_ylabel("F1 (span zehatza)", color=MUTED)
+    ax.grid(axis="y", color=GRID, linewidth=0.8)
+    _clean(ax)
+    fig.legend(loc="outside upper center", ncols=2, frameon=False)
     return fig
 
 
