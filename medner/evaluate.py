@@ -194,7 +194,7 @@ def scores_by_subtokens(
     tokenizer,
     bins: tuple[float, ...] = (0, 1, 1.5, 2, 3, float("inf")),
 ) -> "pandas.DataFrame":
-    """Exact-match recall and precision per model, by how finely ``tokenizer``
+    """Exact-match recall, precision and F1 per model, by how finely ``tokenizer``
     splits the mention.
 
     ``predictions`` maps a model name to its runs.load_predictions output. All
@@ -204,12 +204,16 @@ def scores_by_subtokens(
 
     Recall bins the GOLD mentions, so a row holds the same mentions for every
     model. Precision bins each model's PREDICTED mentions (a false positive has
-    no gold mention), so there the mentions in a row differ between models. A
-    prediction with wrong limits can fall in another bin than its gold mention:
-    do not combine the two into an F1 per bin.
+    no gold mention), so there the mentions in a row differ between models.
+
+    F1 = 2 * TP / (gold + predicted), all counted inside the bin, as seqeval does
+    for a class. A true positive has the same words in gold and prediction, so it
+    is always in ONE bin. A boundary error can be a false negative in one bin and
+    a false positive in another, so a bin's F1 also depends on its neighbours.
 
     Two-level columns: ("count", "gold"), then ("count", model) = number of
-    predictions, ("recall", model) and ("precision", model). Empty bins are NaN.
+    predictions, ("recall", model), ("precision", model) and ("f1", model).
+    Empty bins are NaN.
     """
     import pandas as pd
 
@@ -247,7 +251,10 @@ def scores_by_subtokens(
     for model in predictions:
         columns["count", "gold"], columns["recall", model] = count_and_rate(gold_rows[model])
         columns["count", model], columns["precision", model] = count_and_rate(pred_rows[model])
-    table = pd.DataFrame(columns)[["count", "recall", "precision"]]
+        gold_count, pred_count = columns["count", "gold"], columns["count", model]
+        true_positives = (columns["recall", model] * gold_count).fillna(0)
+        columns["f1", model] = 2 * true_positives / (gold_count + pred_count)
+    table = pd.DataFrame(columns)[["count", "recall", "precision", "f1"]]
     table.index.name = "bin"
     return table
 
