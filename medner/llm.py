@@ -369,22 +369,37 @@ def generate(
 
 
 def parse_llm_output(raw: str) -> tuple[list[Mention], bool]:
-    """Extract the JSON list from raw text. Returns (mentions, parse_ok).
+    """Extract the mentions from raw text. Returns (mentions, parse_ok).
 
-    Models wrap JSON in prose or ```json fences, or cut it off at
-    max_new_tokens. Count failures rather than crash.
+    Models wrap JSON in prose or ```json fences, cut it off at max_new_tokens,
+    or break ONE object of the list ({"text": "organs", "typ?": "DISO"}). So if
+    the list as a whole is not valid, every object that is valid on its own is
+    kept and only the broken ones are lost. parse_ok is False in that case too:
+    it says whether the model followed the format, not whether mentions were found.
     """
     import json
     import re
 
     match = re.search(r"\[.*\]", raw, flags=re.DOTALL)
-    if not match:
-        return [], False
-    try:
-        mentions = [Mention(**m) for m in json.loads(match.group())]
-        return mentions, True
-    except (json.JSONDecodeError, TypeError):
-        return [], False
+    if match:
+        try:
+            return [Mention(**m) for m in json.loads(match.group())], True
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+    mentions, decoder = [], json.JSONDecoder()
+    position = raw.find("{")
+    while position != -1:
+        end = position + 1   # not a mention: look for the next "{", also inside this object
+        try:
+            item, item_end = decoder.raw_decode(raw, position)
+            if isinstance(item.get("text"), str) and isinstance(item.get("type"), str):
+                mentions.append(Mention(item["text"], item["type"]))
+                end = item_end
+        except json.JSONDecodeError:
+            pass
+        position = raw.find("{", end)
+    return mentions, False
 
 
 def llm_to_bio(tokens: list[str], mentions: list[Mention], label_set: str) -> tuple[list[str], dict]:
@@ -479,7 +494,8 @@ def build_prompts(
 def outputs_to_bio(sentences: list[dict], rows: list[dict], label_set: str) -> tuple[list[list[str]], dict]:
     """Raw generations -> BIO labels per sentence, plus totals over all of them.
 
-    A sentence whose output does not parse gets only "O". Totals: abstracts,
+    An output that is not a valid JSON list counts as a parse failure, but its
+    valid objects are still used (parse_llm_output). Totals: abstracts,
     sentences, parse_failures, mentions (listed by the LLM), the llm_to_bio
     counts (hallucinated, overlap, invalid_type) and generation seconds.
     """

@@ -16,14 +16,23 @@ def test_parse_llm_output_with_code_fence():
     assert mentions == [llm.Mention("aspirin", "CHEM"), llm.Mention("pain", "DISO")]
 
 
-@pytest.mark.parametrize("raw", [
-    '[{"text": "aspirin", "type": "CHEM"}, {"text": "pa',
-    # A "]" inside a mention looks like the end of the list, but it is not valid JSON
-    '[{"text": "[3H] thymidine", "type": "CHEM"}, {"text": "pa',
+@pytest.mark.parametrize("raw, texts", [
+    # Cut off at max_new_tokens
+    ('[{"text": "aspirin", "type": "CHEM"}, {"text": "pa', ["aspirin"]),
+    # Brackets and braces inside a mention are not the end of anything
+    ('[{"text": "[3H] {x} thymidine", "type": "CHEM"}, {"text": "pa', ["[3H] {x} thymidine"]),
+    # Real zero-shot answers on dev: one broken object in the middle
+    ('[{"text": "a", "type": "LIVB"}, {"text": "b", "type\ufffd\ufffd": "DISO"}, {"text": "c", "type": "DISO"}]', ["a", "c"]),
+    ('[{"text": "a", "type": "ANAT"},\n {"text": "b", "type\ufffd\ufffdb"},\n {"text": "c", "type": "PROC"}]', ["a", "c"]),
+    # Missing comma between objects, and a type that is not a text
+    ('[{"text": "a", "type": "ANAT"} {"text": "b", "type": null} {"text": "c", "type": "PROC"}]', ["a", "c"]),
+    ("I cannot help with that.", []),
 ])
-def test_parse_llm_output_truncated(raw):
-    """JSON cut off at max_new_tokens -> parse_ok False, no exception."""
-    assert llm.parse_llm_output(raw) == ([], False)
+def test_parse_llm_output_keeps_the_valid_objects(raw, texts):
+    """parse_ok is False (the format was not followed), but no valid mention is lost."""
+    mentions, parse_ok = llm.parse_llm_output(raw)
+    assert [m.text for m in mentions] == texts
+    assert not parse_ok
 
 
 def to_bio(tokens, *mentions, label_set="group6"):
