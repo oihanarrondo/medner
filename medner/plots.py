@@ -21,29 +21,33 @@ def few_shot_curve(llm_f1: dict[str, dict[str, dict[int, float]]], encoder_f1: d
     """F1 against the number of shots, one panel per label set.
 
     ``llm_f1[label_set][selection][k]`` and ``encoder_f1[label_set]`` are in 0-1.
+    Drawn at the size of a full-width (two-column) figure of the report.
     """
     import matplotlib.pyplot as plt
 
-    colors = {"random": "#257de0", "similar": "#f47230"}
+    # Random is drawn first and bigger, so it still shows where both scores are the same
+    styles = {"random": ("#257de0", "o", 10, "ausazko adibideak"), "similar": ("#f47230", "s", 5.5, "antzeko adibideak")}
+    titles = {"med": "MED", "group6": "group6"}
     fig, axes = plt.subplots(
-        1, len(llm_f1), figsize=(4.5 * len(llm_f1), 3.6), sharey=True, layout="constrained", squeeze=False
+        1, len(llm_f1), figsize=(3.15 * len(llm_f1), 2.5), sharey=True, layout="constrained", squeeze=False
     )
     axes = axes[0]
     for ax, (label_set, by_selection) in zip(axes, llm_f1.items()):
         for selection, by_k in by_selection.items():
             ks = sorted(by_k)
-            ax.plot(ks, [100 * by_k[k] for k in ks], color=colors[selection], linewidth=2, marker="o",
-                    markersize=8, markeredgecolor="white", markeredgewidth=2, label=f"LLM, {selection}")
-        ax.axhline(100 * encoder_f1[label_set], color=MUTED, linewidth=1.5, linestyle="--", label="Kodetzailea")
-        ax.set_title(label_set, loc="left", color=INK)
+            color, marker, size, name = styles[selection]
+            ax.plot(ks, [100 * by_k[k] for k in ks], color=color, linewidth=1.8, marker=marker,
+                    markersize=size, markeredgecolor="white", markeredgewidth=1, label=f"LLM, {name}")
+        ax.axhline(100 * encoder_f1[label_set], color=MUTED, linewidth=1.3, linestyle="--", label="Kodetzailea")
+        ax.set_title(titles.get(label_set, label_set), loc="left", color=INK, fontsize=10)
         ax.set_xlabel("Adibide kopurua (k)", color=MUTED)
         ax.set_xticks(ks)
         ax.grid(axis="y", color=GRID, linewidth=0.8)
         _clean(ax)
-    axes[0].set_ylim(bottom=0)
+    axes[0].set_ylim(0, 80)
     axes[0].set_ylabel("F1 (span zehatza)", color=MUTED)
     handles, names = axes[0].get_legend_handles_labels()
-    fig.legend(handles, names, loc="outside upper center", ncols=3, frameon=False)
+    fig.legend(handles, names, loc="outside upper center", ncols=3, frameon=False, fontsize=9)
     return fig
 
 
