@@ -1,23 +1,110 @@
 \section{Esperimentazioa}\label{sec:esp}
 
-(Esperimentaren diseinua + emaitzak) * \#esprimentu
+Esperimentuak hiru mailetan banatu dira: Lehenengo mailan, Z1, \textit{MED}
+etiketa-multzoaren gainean encoder konfigurazio ugari probatzen dira. Bigarren
+mailan, Z2, Z1-eko encoderrak granularitate handiagoko \textit{GROUPS} eta
+\textit{TYPES} etiketa-multzoetan aplikatzen dira. Azkenik, hirugarren mailan,
+Z3, eredu sortzaile bat erabiltzen da \textit{GROUPS6} etiketa-multzoan.
 
-\subsection{Z1}
-LR bilaketa dev-en, bi modelo motekin. Hoberenak testen konparatu:
-F1, P, R. Hobekuntza tokenizaziotik? 20 errore begiratu.
+Metriken batazbestekoak \textit{micro average} bitartez konputatzen dira.
 
-\subsection{Z2}
-Granularitatea handitu. Bereizteak eta gero kolapsatzeak hobekuntza
-dauka? Train maiztasunak F1 hobetzen du? Nola aldatzen dire errore
-motak granularitatea handitu hala? Errore batzuk eskuz begiratu.
+% 1. taula: kodetzaileak, test osoa
+\begin{table}[ht]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{l|c|c|c|c}
+        \hline
+        \textbf{Eredua} & \textbf{Etiketak} & \textbf{P} & \textbf{R} & \textbf{F1} \\
+        \hline
+        XLM-RoBERTa$^\ast$ & MED & 69.15 & 71.19 & 70.16 \\
+        BiomedBERT & MED & 71.32 & 73.55 & \textbf{72.42 $\pm$ 0.21} \\
+        \hline
+        BiomedBERT & group & 61.04 & 62.44 & 61.73 $\pm$ 0.18 \\
+        BiomedBERT & type & 55.52 & 56.30 & 55.91 $\pm$ 0.21 \\
+        \hline
+    \end{tabular}
+    \caption{Kodetzaileen emaitzak test osoan (span zehatza, \%). P: doitasuna, R: estaldura. Hiru haziren batez bestekoa, eta F1erako desbideratze estandarra. $^\ast$~Hazi bakarra (42).}
+    \label{tab:encoders}
+\end{table}
 
-\subsection{Z3}
-Shot kopuru ezberdinak \(k\in\{0, 1, 3, 5\}\) eta shot random vs similar alderatu, aurreko esperimentutik baseline hartuz. MED eta Group6 etiketetan.
+\subsection{Z1: Entitate bakarra}\label{sec:z1}
+Bi ereduen, Roberta xlm eta BiomedBERT, alderaketa egiten dugu, entitate
+bakarreko NER atazaren gainean. Susmoa da BiomedBERT ereduak emaitza hobeak
+emango dituela medikuntzako testuekin entrenatuta izan delako. Benetan hobea
+bada, aztertu nahi dugu ea abantaila ereduek sortzen dituzten azpitoken
+kopurutik datorren, azpitoken gutxiagok emaitza hobeak sortzen dutelaren
+hipotesiarekin.
 
-\(P(\text{Halluzitaned}|k)\)? time per abstract, errore batzuk eskuz begiratu
+Bi ereduen ikaskuntza tasaren, \(lr\), bilaketa egiten dugu, \texttt{dev}
+multzoaren gainean. \(lr \in \{2\cdot 10^{-5}, 3\cdot10^{-5}, 5\cdot10^{-5}\}\)
+probatzen ditugu, konfigurazio guztiek 16ko batch tamainarekin eta 4 epoch
+bitartez entrenatzen dira, epoch bakoitzaren amaieran \textit{f1} kalkulatzen
+da dev multzoarekiko eta ereduaren egoera gordetzen da, amaieran balio altuena
+zuen egoera gordetzen da.
+
+Bi ereduak test multzoan alderatzen ditugu (ikus \ref{tab:encoders}. taula),
+azpitoken kopuruaren araberako F1-a aztertzen dugu eta 20 adibideetako lagin
+bat eskuz aztertzen dugu.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\columnwidth]{figures/z1_f1_subtokens.png}
+  \caption{F1 XLM-R-k sortutako azpitoken kopuruaren arabera.}
+  \label{fig:f1subtoken}
+\end{figure}
+
+\ref{fig:f1subtoken}. irudiari begiratuz ikus daiteke eredu biomedikoak
+abantaila konstante bat duela azpitoken kopuru guztietan. Hortaz, ondoriozta
+daiteke abantaila ez datorrela tokenizaziotik. Bi ereduek \((1, 1.5]\) tartean
+behera egiten dute, token bakarreko hitzak azpitoken kopuru osoetan erortzen
+dira eta tarte horretan ezin dira erori, horrek beherakada azaldu dezake.
+
+\subsection{Z2: Granularitatea handitu}\label{sec:z2}
+Z1 atalean dev emaitza hoberenak eduki duen eredua, BiomedBERT, \textit{TYPE}
+eta \textit{GROUP} etiketa-multzoetan entrenatu eta testeatzend dugu. Jakin
+nahi dugu granularitatearen igoerak spanen detekzio hobetzen duen eta errore
+moten distribuzioa granularitate ezberdinekin.
+
+
+
+\subsection{Z3}\label{sec:z3}
+
+% 2. taula: group6, testeko lehen 150 laburpenak
+\begin{table}[ht]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{l|c|c|c}
+        \hline
+        \textbf{Sistema} & \textbf{P} & \textbf{R} & \textbf{F1} \\
+        \hline
+        BiomedBERT & 69.23 & 68.55 & \textbf{68.89} \\
+        \hline
+        Qwen2.5-3B, $k=0$ & 38.36 & 7.24 & 12.19 \\
+        Qwen2.5-3B, $k=5$, antzekoak & 42.59 & 35.87 & 38.94 \\
+        Hibridoa, $k=0$ & 31.49 & 43.71 & 36.61 \\
+        Hibridoa, $k=5$, antzekoak & 41.77 & 53.37 & 46.86 \\
+        Qwen2.5-3B QLoRA & 56.96 & 61.70 & 59.23 \\
+        \hline
+        Hibridoa$^\ddagger$, $k=0$ & 38.73 & 53.01 & 44.76 \\
+        Hibridoa$^\ddagger$, $k=5$, antzekoak & 51.68 & 62.88 & 56.73 \\
+        \hline
+    \end{tabular}
+    \caption{\texttt{group6} etiketa-multzoko emaitzak, testeko lehen 150 laburpenetan (span zehatza, \%, 42 hazia). $^\ddagger$~Urrezko spanekin: goi-muga, ez benetako sistema.}
+    \label{tab:group6}
+\end{table}
+
+% Irudia: F1 k-ren arabera (bi zutabeko zabalera)
+\begin{figure*}[ht]
+    \centering
+    \includegraphics[width=\textwidth]{figures/z3_few_shot_curve.png}
+    \caption{Qwen2.5-3B ereduaren F1 (span zehatza, \%) adibide kopuruaren ($k$) arabera, testeko lehen 150 laburpenetan. Marra etena BiomedBERT da, laburpen berberetan ebaluatuta.}
+    \label{fig:fewshot}
+\end{figure*}
 
 \subsection{Sistema Hibridoa}
 Sistema hibrido bat planteatzen dugu: enkoder batek spanak bereizten ditu eta eredu sortzaile batek klasifikatzen ditu.
 
 \subsection{QLoRA fine tunning}
-QLoRA bitartez kuantifikatutako modeloari doikuntza fina egin.
+QLoRA bitartez kuantifikatutako ereduei doikuntza fina egin.

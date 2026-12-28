@@ -1,3 +1,37 @@
 \section{Datuak}\label{sec:data}
 
-MedMentions \cite{medmentions} dataseta erabiltzen da.
+Proiektuak MedMentions \cite{medmentions} dataseta erabiltzen du,
+bere \textit{full} bertsioan. UMLS entitateekin anotatutako testu
+biomedikoen korpusa da, 4.392 laburpen ditu 61375 esaldietan banatuta (ikus
+\ref{tab:splits}. taula).
+\begin{table}[ht]
+    \centering
+    \resizebox{\columnwidth}{!}{%
+        \begin{tabular}{l|r|r|r}
+            \hline
+            \textbf{Zatia} & \textbf{Laburpenak} & \textbf{Esaldiak} & \textbf{Aipamenak} \\
+            \hline
+            train & 2.635 & 36.980 & 210.632 \\
+            dev   & 878   & 12.093 & 70.936  \\
+            test  & 879   & 12.302 & 70.274  \\
+            \hline
+        \end{tabular}%
+    }
+  \caption{MedMentions corpuseko zatien banaketa.}
+  \label{tab:splits}
+\end{table}
+
+ 127 mota semantiko eta \texttt{UnknownType} daude,
+ eta hauek 15 Taldeetan banatzen dira
+ NML\footnote{\href{https://www.nlm.nih.gov/research/umls/knowledge_sources/semantic_network/SemGroups.txt}{NLM
+ SemGroups}}-ren arabera. \texttt{UnknownType} ez dauka talderik
+ mapatuta, ondorioz taldeetan sailkatzerakoan proiektu honetan
+ \texttt{UNKN} talde berrira sortu da.
+
+ Txostenaren zehar ainbat etiketa multzo aipatuko dira: \textit{MED} multzoa
+ entitate bakarreko multzoa da, UMLS entitate guztiei etiketa hau jartzen
+ zaie; \textit{TYPE} etiketa multzoa UMLS entitateen multzoa da;
+ \textit{GROUP} multzoa NML-tik ateratako Taldeen mulutzoa da; eta
+ \textit{GROUP6} NML-tik 6 talde aukeratuz eta gainontzekoak baztertuz sortu
+ da, talde horiek \ref{ap:group6}. eranskinean ageri dira.
+
