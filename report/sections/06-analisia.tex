@@ -1,6 +1,6 @@
 \section{Emaitzen analisia}\label{sec:analisi}
 
-\subsection{Z1: nondik dator abantaila?}\label{sec:an-z1}
+\subsection{Z1: Anatailaren iturria.}\label{sec:an-z1}
 Hazi berarekin (42), eredu biomedikoak 2,42 F1 puntu irabazten ditu testean
 (72,58 eta 70,16). Doitasuna 2,54 puntu igotzen da eta estaldura 2,30; hau da,
 irabazia bietan antzekoa da. Aldea hazien arteko desbideratzea (0,21) baino
@@ -27,16 +27,17 @@ XLM-R eleaniztuna da eta maiuskulak bereizten ditu; BiomedBERTek, ez.
 
 \paragraph{Erroreak.} \texttt{Dev} osoan, BiomedBERTen erroreen \%49,4
 muga-erroreak dira, \%23,8 galdutako aipamenak eta \%26,8 gehiegizkoak.
-Muga-erroreak dira, beraz, nagusi; eredu biomedikoak batez ere horiek murrizten ditu
-(14.449tik 12.614ra), ez galdutakoak (5.943 eta 6.090). \texttt{Dev}-eko 20
-errore eskuz begiratuta (8 galdu, 6 muga, 6 gehiegizko), sei muga-erroreetatik bostetan
-eskuineko muga da okerra, gehienetan izen-burua falta delako (\textit{mutualistic [networks]}) edo
-soberan dagoelako (\textit{CVD [risk]}). Galdutakoak eta gehiegizkoak hitz orokorrak dira
-gehienetan: \textit{influenced}, \textit{presenting}, \textit{study}, \textit{aspects}.
-Testean ere, galdutakoen \%93 hitz bakarrekoak dira, eta \%82 CONC eta ACTI
-taldeetakoak. \textit{Study} edo \textit{results} bezalako hitzak batzuetan etiketatuta daude eta
-besteetan ez; horrek adierazten du errore horien zati bat
-anotazioaren koherentziatik datorrela.
+Muga-erroreak dira, beraz, nagusi; eredu biomedikoak batez ere horiek murrizten
+ditu (14.449tik 12.614ra), ez galdutakoak (5.943 eta 6.090). \texttt{Dev}-eko
+20 errore eskuz begiratuta (8 galdu, 6 muga, 6 gehiegizko), sei
+muga-erroreetatik bostetan eskuineko muga da okerra, gehienetan izen-burua
+falta delako (\textit{mutualistic [networks]}) edo soberan dagoelako
+(\textit{CVD [risk]}). Galdutakoak eta gehiegizkoak hitz orokorrak dira
+gehienetan: \textit{influenced}, \textit{presenting}, \textit{study},
+\textit{aspects}. Testean ere, galdutakoen \%93 hitz bakarrekoak dira, eta \%82
+CONC eta ACTI taldeetakoak. \textit{Study} edo \textit{results} bezalako hitzak
+batzuetan etiketatuta daude eta besteetan ez; horrek adierazten du errore
+horien zati bat anotazioaren koherentziatik datorrela.
 
 \subsection{Z2: granularitatearen eragina}\label{sec:an-z2}
 
@@ -68,12 +69,12 @@ anotazioaren koherentziatik datorrela.
 hazien arteko desbideratzearen mailakoak dira. Beraz, etiketa finek ez dute detekzioa
 hobetzen, ezta okertzen ere.
 
-\paragraph{Mugak finko, motak gainetik.} Mugak gaizki dituzten errore guztiak
-batuta (muga gehi muga eta mota), kopurua ia berdina da hiru
-konfigurazioetan: 13.288, 12.502 eta 12.320. Mota okerra dutenak, aldiz,
-0tik 12.375era eta 17.732ra igotzen dira. Hau da, muga-arazoa etiketa-multzoarekiko ia
-independentea da, eta granularitateak sailkapen-arazoa gehitzen dio.
-Mugak zuzen dituzten spanetan, mota ere zuzena da kasuen \%85,9an
+\paragraph{Muga erroreak finko mantentzen dira eta mota erroreak igotzen dira.}
+Mugak gaizki dituzten errore guztiak batuta (muga gehi muga eta mota), kopurua
+ia berdina da hiru konfigurazioetan: 13.288, 12.502 eta 12.320. Mota okerra
+dutenak, aldiz, 0tik 12.375era eta 17.732ra igotzen dira. Hau da, muga-arazoa
+etiketa-multzoarekiko ia independentea da, eta granularitateak sailkapen-arazoa
+gehitzen dio. Mugak zuzen dituzten spanetan, mota ere zuzena da kasuen \%85,9an
 \textit{GROUP} multzoan eta \%78,4an \textit{TYPE} multzoan.
 
 \paragraph{Isats luzea.} \ref{fig:longtail}.~irudian, 42 haziarekin, 100 aipamen
@@ -82,7 +83,7 @@ ez dago zerorik. 200 aipamenetik aurrera, tarte bakoitzeko batez besteko F1
 46 eta 59 artean dago. Eragin hori \textit{micro} F1ek ezkutatzen du: \textit{macro}
 F1 54,07 da \textit{GROUP}en (\textit{micro}: 61,60) eta 43,37 \textit{TYPE}n (56,10).
 Maiztasunak ez du dena azaltzen: \textit{Antibiotic} motak 100 adibide baino
-gutxiagorekin 76ko F1 du, bere hitzak oso bereizgarriak direlako;
+gutxiagorekin 76ko F1 du, seguruenik bere hitzak oso bereizgarriak direlako;
 \texttt{UnknownType} klaseak, 1.399 adibiderekin, 3koa, ez baitu
 esanahi komunik.
 
@@ -119,15 +120,16 @@ MedMentions-ek kontzeptu orokorrak ere etiketatzen ditu. Adibide bakar batek
 \textit{MED}eko F1 18,67tik 42,99ra igotzen du: adibideak ez du medikuntzarik
 irakasten, zer etiketatu behar den baizik.
 
-\paragraph{Ausazkoak ala antzekoak?} \textit{MED} multzoan ez dago alderik
-$k=5$ denean (49,74 eta 49,72). \textit{GROUP6}n, berriz, antzekoek 10,72 puntu
-gehiago lortzen dituzte (38,94 eta 28,22). Gure azalpena: klase bakarrarekin
-edozein adibidek erakusten du anotazioaren dentsitatea; sei talderekin, ordea,
-antzeko esaldiek termino berberak edo antzekoak erakusten dituzte dagokien taldearekin, eta baliteke
-ausazkoek talde guztiak ez estaltzea. Ausazko konfigurazioek adibide-lagin bakarra dute; beraz,
+\paragraph{Antzeko shot-en onura.} \textit{MED} multzoan ez da alderik ikusten,
+adibidez, $k=5$ denean (49,74 eta 49,72). \textit{GROUP6}n, berriz, antzekoek
+ausazkoek baino 10,72 puntu gehiago lortzen dituzte (38,94 eta 28,22). Gure
+azalpena: klase bakarrarekin edozein adibidek erakusten du anotazioaren
+dentsitatea; sei talderekin, ordea, antzeko esaldiek termino berberak edo
+antzekoak erakusten dituzte dagokien taldearekin, eta baliteke ausazkoek talde
+guztiak ez estaltzea. Ausazko konfigurazioek adibide-lagin bakarra dute; beraz,
 ez dakigu lagin horren bariantza zenbatekoa den.
 
-\paragraph{Zer egiten du gaizki?} Konfigurazio onenaren erroreen \%38 galdutakoak dira
+\paragraph{Erroreak.} Konfigurazio onenaren erroreen \%38 galdutakoak dira
 (kodetzailean, \%30). Gehiegizkoen \%84k beste talde bateko urrezko aipamen bat
 ukitzen dute (gehienetan CONC): eredua ez dago kontzeptu bat asmatzen, taldeen muga
 gaizki ulertzen baizik. Haluzinazioak gutxi dira (\%1,2--4,2). Eskuz aztertutako
@@ -137,7 +139,7 @@ duelako (\textit{CMV} $\rightarrow$ \textit{CMV-specific T cells});
 galdutakoen artean termino espezifikoak ere badaude (\textit{carbapenems},
 \textit{neutrophil}); eta bi gehiegizko zenbaki edo sinbolo hutsak dira (\textit{3}, \textit{P}).
 
-\subsection{Hibridoa: muga ala mota?}\label{sec:an-hib}
+\subsection{Hibridoa}\label{sec:an-hib}
 Hibridoak prompting hutsa gainditzen du ($k=5$: 46,86 eta 38,94), baina
 kodetzailetik 22 puntura geratzen da. Hipotesiaren bigarren zatia ez da betetzen:
 urrezko spanekin ere F1 56,73 baino ez da, hau da, muga perfektuekin ere
@@ -148,10 +150,10 @@ taldea \%60,5ean asmatzen du, eta Z2ko kodetzaileak \%88,8an (sei taldeak eta
 Urrezko spanekin ikusten da zergatik: \texttt{OTHER} diren 5.694 aipamenetatik LLMak
 \%34 bakarrik uzten du kanpoan $k=0$ denean (2.005 DISO bihurtzen ditu), eta \%54 $k=5$ denean.
 PHYS da talde ahulena: 831 aipamenetatik 164 asmatzen ditu $k=5$ekin.
-Taldeen arteko mugak, beraz, ez dira ezagutza orokorra: corpusaren eta UMLSren
-irizpideen araberakoak dira, eta spanen mugak bezala ikasi behar dira.
+Taldeen arteko mugak, beraz, ezagutza orokorra ez direla dirudi, corpusaren eta UMLSren
+irizpideen araberakoak baizik, eta spanen mugak bezala ikasi behar dira.
 
-\subsection{QLoRA: arkitektura ala egokitzapena?}\label{sec:an-qlora}
+\subsection{QLoRA}\label{sec:an-qlora}
 Doikuntzak, prompt berarekin, F1 12,19tik 59,23ra igotzen du (+47,04), eta
 prompting onena 20,29 puntutan gainditzen du. Formatu-hutsegiteak desagertu egiten
 dira eta haluzinazioak \%0,33ra jaisten dira. Kodetzailearekiko aldea 9,66 puntukoa da.
