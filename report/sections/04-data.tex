@@ -1,0 +1,37 @@
+\section{Datuak}\label{sec:data}
+
+Proiektuak MedMentions \citep{medmentions} corpusa erabiltzen du, bere
+\textit{full} bertsioan. UMLS kontzeptuekin anotatutako testu biomedikoen
+corpusa da: PubMed-eko 4.392 laburpen ditu, 61.375 esalditan banatuta. PubTator
+formatutik \citep{pubtator} BIOra bihurtu ditugu, eta \texttt{train}/\texttt{dev}/\texttt{test}
+zatiketa ofiziala erabili dugu (\ref{tab:splits}.~taula).
+
+\begin{table}[ht]
+    \centering
+    \small
+    \begin{tabular}{l|r|r|r}
+        \hline
+        \textbf{Zatia} & \textbf{Laburpenak} & \textbf{Esaldiak} & \textbf{Aipamenak} \\
+        \hline
+        train & 2.635 & 36.980 & 210.632 \\
+        dev   & 878   & 12.093 & 70.936  \\
+        test  & 879   & 12.302 & 70.274  \\
+        \hline
+    \end{tabular}
+  \caption{MedMentions corpusaren zatiketa.}
+  \label{tab:splits}
+\end{table}
+
+UMLSk 127 mota semantiko ditu, NLMren
+SemGroups\footnote{\href{https://www.nlm.nih.gov/research/umls/knowledge_sources/semantic_network/SemGroups.txt}{NLM SemGroups}}
+fitxategiaren arabera 15 taldetan banatuta. Mota horietatik 125 agertzen dira
+corpusean, eta \texttt{UnknownType} gehitu behar zaie. Azken horrek ez du
+talderik; beraz, \texttt{UnknownGroup} talde berria sortu dugu harentzat.
+Mota anitzeko aipamenetan lehen mota bakarrik gordetzen da.
+
+Lau etiketa-multzo erabiltzen ditugu: \textit{MED} multzoan aipamen guztiek
+etiketa bera dute; \textit{GROUP} multzoan, 16 taldeetako bat;
+\textit{TYPE} multzoan, mota semantikoa (126 klase); eta \textit{GROUP6}
+multzoan sei talde bakarrik gordetzen dira (\ref{ap:group6}.~eranskina), eta
+gainerakoak \texttt{O} bihurtzen dira. Sei talde horiek aipamenen \%54,9
+dira; kanpoan geratzen da talde ugariena, CONC (kontzeptu eta ideia orokorrak).

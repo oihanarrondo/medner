@@ -1,0 +1,58 @@
+\section{Bertsioak eta hiperparametroak}\label{apx:ver}
+
+\begin{table}[ht]
+    \centering
+    \small
+    \begin{tabular}{l|l}
+        \hline
+        \textbf{Liburutegia} & \textbf{Bertsioa} \\
+        \hline
+        python & 3.13.18 \\
+        torch & 2.14.1 (cu130) \\
+        transformers & 5.27.1 \\
+        datasets & 5.2.0 \\
+        seqeval & 1.2.2 \\
+        peft & 0.22.0 \\
+        bitsandbytes & 0.51.0 \\
+        trl & 1.20.0 \\
+        \hline
+    \end{tabular}
+    \caption{Exekuzioetan erabilitako bertsioak.}
+    \label{tab:versions}
+\end{table}
+
+\noindent\textbf{Kodetzaileak:} 4 epoch, 16ko batch-a, gehienez 256 azpi-token,
+fp16; \textit{warmup} eta \textit{weight decay} gabe.\\
+\textbf{LLMa:} \texttt{Qwen/Qwen2.5-3B-Instruct}, \texttt{aa8e725} berrikuspena,
+NF4 kuantizazio bikoitza, gehienez 512 token berri, tenperatura 0.\\
+\textbf{QLoRA:} $r=16$, $\alpha=32$, \textit{dropout} 0,05,
+$lr = 2\cdot10^{-4}$, 4ko batch-a eta gradienteak 4 urratsetan metatuta, epoch 1.
+Galera erantzunaren tokenetan bakarrik kalkulatzen da.
+
+\section{Z1eko \texttt{dev} emaitzak}\label{apx:dev}
+
+\ref{tab:dev}.~taulan daude ikasketa-tasaren bilaketako konfigurazio guztiak, eta bi hazi gehigarriak.
+
+\begin{table}[ht]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{l|c|c|c|c|c}
+        \hline
+        \textbf{Eredua} & \textbf{$lr$} & \textbf{Hazia} & \textbf{P} & \textbf{R} & \textbf{F1} \\
+        \hline
+        BiomedBERT & 2e-5 & 42 & 71,58 & 73,66 & 72,61 \\
+        BiomedBERT & 3e-5 & 42 & 71,80 & 73,63 & \textbf{72,71} \\
+        BiomedBERT & 5e-5 & 42 & 71,58 & 73,33 & 72,45 \\
+        \hline
+        XLM-R & 2e-5 & 42 & 69,19 & 71,25 & \textbf{70,21} \\
+        XLM-R & 3e-5 & 42 & 69,34 & 71,01 & 70,17 \\
+        XLM-R & 5e-5 & 42 & 69,21 & 70,92 & 70,05 \\
+        \hline
+        BiomedBERT & 3e-5 & 1 & 71,12 & 73,34 & 72,21 \\
+        BiomedBERT & 3e-5 & 2 & 71,26 & 73,90 & 72,56 \\
+        \hline
+    \end{tabular}
+    \caption{Z1eko konfigurazio guztien \texttt{dev} emaitzak (\textit{MED}, \%). Hautaketan 42 haziko sei run-ek bakarrik hartu dute parte.}
+    \label{tab:dev}
+\end{table}

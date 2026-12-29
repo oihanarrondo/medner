@@ -1,0 +1,66 @@
+\section{Promptingeko emaitza guztiak}\label{apx:prompting}
+
+\ref{tab:prompting}.~taulan daude hamalau konfigurazioak.
+
+\begin{table*}[ht]
+    \centering
+    \small
+    \begin{tabular}{l|c|l|c|c|c|c|c|c}
+        \hline
+        \textbf{Etiketak} & $k$ & \textbf{Adibideak} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{Haluz. \%} & \textbf{JSON okerra \%} & \textbf{s/laburpen} \\
+        \hline
+        MED & 0 & -- & 63,76 & 10,94 & 18,67 & 1,24 & 4,12 & 10,58 \\
+        MED & 1 & ausaz & 64,35 & 32,28 & 42,99 & 1,43 & 0,65 & 12,20 \\
+        MED & 1 & antzekoak & 61,02 & 36,89 & 45,99 & 1,60 & 1,76 & 17,41 \\
+        MED & 3 & ausaz & 60,57 & 39,22 & 47,61 & 2,34 & 3,75 & 20,52 \\
+        MED & 3 & antzekoak & 59,59 & 40,31 & 48,09 & 1,51 & 2,73 & 19,56 \\
+        MED & 5 & ausaz & 59,36 & 42,81 & 49,74 & 1,64 & 3,70 & 24,74 \\
+        MED & 5 & antzekoak & 60,00 & 42,45 & 49,72 & 1,65 & 2,68 & 7,97$^\dagger$ \\
+        \hline
+        GROUP6 & 0 & -- & 38,36 & 7,24 & 12,19 & 1,23 & 9,16 & 5,07$^\dagger$ \\
+        GROUP6 & 1 & ausaz & 38,01 & 9,32 & 14,97 & 2,92 & 9,94 & 6,31$^\dagger$ \\
+        GROUP6 & 1 & antzekoak & 40,65 & 30,04 & 34,55 & 4,23 & 3,28 & 10,64$^\dagger$ \\
+        GROUP6 & 3 & ausaz & 34,60 & 22,44 & 27,23 & 1,92 & 4,58 & 10,42$^\dagger$ \\
+        GROUP6 & 3 & antzekoak & 42,75 & 33,97 & 37,86 & 2,24 & 2,54 & 9,30$^\dagger$ \\
+        GROUP6 & 5 & ausaz & 31,57 & 25,51 & 28,22 & 3,52 & 5,32 & 11,19$^\dagger$ \\
+        GROUP6 & 5 & antzekoak & 42,59 & 35,87 & 38,94 & 2,92 & 2,36 & 10,40$^\dagger$ \\
+        \hline
+    \end{tabular}
+    \caption{Qwen2.5-3B-Instruct prompting bidez, testeko lehen 150 laburpenetan (span zehatza, \%, 42 hazia). $^\dagger$~L4 GPUan eta batch handiagoarekin neurtua; gainerakoak T4an.}
+    \label{tab:prompting}
+\end{table*}
+
+\section{Prompta}\label{apx:prompt}
+
+Sistema-mezua, \textit{GROUP6} multzorako (taldeen deskribapenak laburtuta).
+Few-shot konfigurazioetan, adibide bakoitza erabiltzaile/laguntzaile mezu-bikote bat da.
+
+\begin{footnotesize}
+\begin{verbatim}
+You are an expert annotator of biomedical
+text. Extract every mention of the following
+types from the sentence the user gives you.
+
+Types:
+- ANAT: Anatomy. Includes: Anatomical
+  Structure; [...]; Tissue. Parts of the
+  body, from organs and tissues to cells and
+  their components. Examples: cells; brain;
+  tissue; serum; plasma.
+[...]
+
+Rules:
+- Answer ONLY with a JSON list, in order of
+  appearance: [{"text": "...",
+  "type": "..."}]
+- "text" must be copied exactly from the
+  sentence, with the same spaces and
+  punctuation.
+- "type" must be one of: DISO, CHEM, PROC,
+  LIVB, PHYS, ANAT.
+- If the same text is mentioned several
+  times, list it once per mention.
+- Mentions must not overlap.
+- If there are no mentions, answer [].
+\end{verbatim}
+\end{footnotesize}

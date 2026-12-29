@@ -1,0 +1,120 @@
+\section{Esperimentazioa}\label{sec:esp}
+
+Esperimentuak hiru mailatan banatu ditugu. Lehenengoan (Z1), \textit{MED}
+etiketa-multzoarekin bi kodetzaile alderatzen dira. Bigarrenean (Z2), Z1eko
+kodetzaile onena \textit{GROUP} eta \textit{TYPE} multzoekin entrenatzen da.
+Hirugarrenean (Z3), eredu sortzaile bat erabiltzen da \textit{MED} eta
+\textit{GROUP6} multzoekin. Horri bi esplorazio gehitzen dizkiogu: sistema
+hibrido bat eta QLoRA bidezko doikuntza.
+
+\paragraph{Metrikak.} Doitasuna (P), estaldura (R) eta F1 ematen ditugu,
+\texttt{seqeval} liburutegiaren modu zorrotzean: aipamen bat zuzena da mugak
+eta mota zehatz-mehatz asmatzen badira. Batezbesteko nagusia \textit{micro} da,
+hiru arrazoirengatik. Batetik, aipamen guztiei pisu bera ematen die. Bestetik, Z2n klase kopurua
+aldatzen da (1, 16 eta 126), eta \textit{macro} batezbestekoak gauza ezberdina
+neurtuko luke multzo bakoitzean. Azkenik, Z1en, klase bakarrarekin, biak berdinak dira.
+\textit{Macro} F1 isats luzea neurtzeko erabiltzen dugu
+(\ref{sec:an-z2}.~atala).
+
+\paragraph{Protokoloa.} Hautaketa guztiak \texttt{dev} multzoan egin dira, eta
+sistema bakoitza behin ebaluatu da \texttt{test} multzoan. Hazi nagusia 42 da;
+BiomedBERTen Z1 eta Z2ko konfigurazioak hiru hazirekin (42, 1, 2) entrenatu dira,
+eta batez bestekoa eta desbideratze estandarra ematen ditugu.
+
+\begin{table}[ht]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{l|c|c|c|c}
+        \hline
+        \textbf{Eredua} & \textbf{Etiketak} & \textbf{P} & \textbf{R} & \textbf{F1} \\
+        \hline
+        XLM-RoBERTa$^\ast$ & MED & 69,15 & 71,19 & 70,16 \\
+        BiomedBERT & MED & 71,32 & 73,55 & \textbf{72,42 $\pm$ 0,21} \\
+        \hline
+        BiomedBERT & GROUP & 61,04 & 62,44 & 61,73 $\pm$ 0,18 \\
+        BiomedBERT & TYPE & 55,52 & 56,30 & 55,91 $\pm$ 0,21 \\
+        BiomedBERT$^\ast$ & GROUP6 & 68,34 & 68,43 & 68,39 \\
+        \hline
+    \end{tabular}
+    \caption{Kodetzaileen emaitzak test osoan (span zehatza, \%). Hiru haziren batez bestekoa, eta F1erako desbideratze estandarra. $^\ast$~Hazi bakarra (42).}
+    \label{tab:encoders}
+\end{table}
+
+\subsection{Z1: klase bakarra}\label{sec:z1}
+Hipotesia da BiomedBERTek emaitza hobeak emango dituela, medikuntzako
+testuekin entrenatuta dagoelako. Hala bada, jakin nahi dugu abantaila
+tokenizaziotik datorren, hipotesia hitzak zati gutxiagotan banatzeak laguntzen
+duela delarik?
+
+Eredu bakoitzerako hiru ikasketa-tasa probatzen ditugu,
+$lr \in \{2\cdot 10^{-5}, 3\cdot10^{-5}, 5\cdot10^{-5}\}$, 16ko
+batch-arekin eta 4 epoch-ekin. Epoch bakoitzaren ondoren \texttt{dev}-eko F1 neurtzen da,
+eta onena gordetzen da. Eredu biomediko onena $3\cdot10^{-5}$ tasakoa da
+(\texttt{dev} F1 72,71) eta orokor onena $2\cdot10^{-5}$ekoa (70,21).
+Tasak eragin txikia du, eredu bakoitzaren barruan 0,3 puntu baino gutxiagokoa
+(\ref{apx:dev}.~eranskina).
+
+\subsection{Z2: granularitatea handitu}\label{sec:z2}
+BiomedBERT \textit{GROUP} eta \textit{TYPE} multzoekin entrenatzen dugu,
+gainerako guztia finko utzita. Bi gauza jakin nahi ditugu: etiketa finagoek
+spanen detekzioa hobetzen duten, eta erroreen banaketa nola aldatzen den.
+Ikasketa-tasa \textit{MED} multzoarekin aukeratu zen, eta ez da berriro bilatu;
+beraz, \textit{GROUP} eta \textit{TYPE} emaitzak apur bat hobetu litezke.
+
+\subsection{Z3: prompting}\label{sec:z3}
+Testeko lehen 150 laburpenak erabiltzen ditugu (2.162 esaldi) konputazio
+aurrekontu baxua dela eta, eta kodetzaileak azpimultzo berean ebaluatzen
+ditugu. Zero-shot eta few-shot konfigurazioak probatzen ditugu, $k \in \{0, 1,
+3, 5\}$ adibiderekin. Adibideak \texttt{train}-etik hartzen dira, bi modutan:
+ausaz (berberak esaldi guztientzat) edo antzekotasunez (esaldi bakoitzerako
+hurbilenak, \texttt{all-MiniLM-L6-v2} bektoreen kosinuaren arabera). Emaitzak
+\ref{fig:fewshot}.~irudian eta \ref{tab:group6}.~taulan daude, eta taula osoa
+\ref{apx:prompting}.~eranskinean.
+
+\subsection{Sistema hibridoa}\label{sec:hibridoa}
+Promptingean LLMak bi gauza egin behar ditu aldi berean: mugak aurkitu eta
+taldea esleitu. Hipotesia da mugak corpusaren irizpideen araberakoak direla,
+eta entrenatuz ikasten direla; motak, berriz, ezagutza orokorrarekin asma daitezkeela.
+Sistema hibridoan, Z1eko BiomedBERTek spanak detektatzen ditu eta LLMak
+taldea ematen die, spanak zenbakituta jasota. Sei taldeez gain
+\texttt{OTHER} aukera du, Z1ek kontzeptu guztiak detektatzen dituelako. Goi-muga gisa,
+sistema bera urrezko spanekin ere ebaluatzen dugu.
+
+\subsection{QLoRA doikuntza}\label{sec:qlora}
+Eredu sortzaile bera QLoRA \citep{qlora} bidez doitzen dugu,
+\textit{GROUP6} multzoko \texttt{train}-eko 4.000 esaldirekin (epoch 1, $r=16$).
+Prompta zero-shot konfigurazioko bera da, hitzez hitz: bi run-en arteko
+alde bakarra egokitzapena da. Aipamenik gabeko esaldiak ere sartzen ditugu
+(905), ereduak zerrenda hutsa ematen ikas dezan. Ez dago
+hiperparametro-bilaketarik.
+
+\begin{table*}[t]
+    \centering
+    \small
+    \begin{tabular}{l|c|c|c|c|c|c}
+        \hline
+        \textbf{Sistema} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{Haluz. \%} & \textbf{JSON okerra \%} & \textbf{s/laburpen} \\
+        \hline
+        BiomedBERT (GROUP6) & 69,23 & 68,55 & \textbf{68,89} & -- & -- & 0,05 \\
+        \hline
+        Qwen2.5-3B, $k=0$ & 38,36 & 7,24 & 12,19 & 1,23 & 9,16 & 5,07$^\dagger$ \\
+        Qwen2.5-3B, $k=5$, antzekoak & 42,59 & 35,87 & 38,94 & 2,92 & 2,36 & 10,40$^\dagger$ \\
+        Hibridoa, $k=0$ & 31,49 & 43,71 & 36,61 & -- & -- & 11,42 \\
+        Hibridoa, $k=5$, antzekoak & 41,77 & 53,37 & 46,86 & -- & -- & 19,13 \\
+        Qwen2.5-3B QLoRA & 56,96 & 61,70 & 59,23 & 0,33 & 0,00 & 23,77 \\
+        \hline
+        Hibridoa$^\ddagger$, $k=0$ & 38,73 & 53,01 & 44,76 & -- & -- & 10,59 \\
+        Hibridoa$^\ddagger$, $k=5$, antzekoak & 51,68 & 62,88 & 56,73 & -- & -- & 18,78 \\
+        \hline
+    \end{tabular}
+    \caption{\textit{GROUP6} multzoko emaitzak, testeko lehen 150 laburpenetan (span zehatza, \%, 42 hazia). Haluzinazioak LLMak zerrendatutako aipamenen gaineko ehunekoa dira; JSON okerra, esaldien gainekoa. $^\dagger$~L4 GPUan eta batch handiagoarekin neurtua; gainerako LLM denborak T4an, eta ez dira zuzenean konparagarriak. $^\ddagger$~Urrezko spanekin: goi-muga, ez benetako sistema.}
+    \label{tab:group6}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figures/z3_few_shot_curve.pdf}
+    \caption{Qwen2.5-3B ereduaren F1 (span zehatza, \%) adibide kopuruaren ($k$) arabera, testeko lehen 150 laburpenetan. Marra etena BiomedBERT da, laburpen berberetan ebaluatuta.}
+    \label{fig:fewshot}
+\end{figure*}

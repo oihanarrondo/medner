@@ -12,9 +12,9 @@ GitHub version.
 | --- | --- |
 | `acl.sty` | The style. Do not edit it. |
 | `acl_natbib.bst` | Bibliography style. Do not edit it. |
-| `acl_latex.tex` | Example paper with usage instructions (pdfLaTeX). Start the report from a copy of it. |
-| `acl_lualatex.tex` | Same example for XeLaTeX/LuaLaTeX. |
-| `custom.bib` | Example bibliography file for your own references. |
+| `acl_latex.tex` | The report (pdfLaTeX). It loads `preamble.tex` and the files in `sections/`. |
+| `references.bib` | Bibliography. |
+| `figures/` | Figures, copied from the Drive folder `report/figures` that `06_results.ipynb` writes. |
 
 ## Using it
 

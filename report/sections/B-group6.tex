@@ -1,0 +1,46 @@
+\section{\textit{GROUP6} multzoaren taldeak}\label{ap:group6}
+
+\textit{GROUP6} multzoa talde hauez osatuta dago: DISO (Disorders),
+CHEM (Chemicals \& Drugs), PROC (Procedures), LIVB (Living Beings), PHYS
+(Physiology) eta ANAT (Anatomy).
+
+\section{\textit{GROUP} multzoa klaseka}\label{apx:conf}
+
+\ref{tab:perclass}.~taulak talde bakoitzeko emaitzak ditu, eta \ref{fig:confusion}.~irudiak konfusio-matrizea.
+
+\begin{table}[ht]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{l|r|r|r|r}
+        \hline
+        \textbf{Taldea} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{Aipamenak} \\
+        \hline
+        CONC & 54,53 & 56,84 & 55,66 & 23.359 \\
+        DISO & 66,48 & 66,03 & 66,26 & 8.555 \\
+        CHEM & 75,30 & 75,77 & 75,53 & 7.664 \\
+        PROC & 60,83 & 62,64 & 61,72 & 7.251 \\
+        LIVB & 75,55 & 78,59 & 77,04 & 6.371 \\
+        PHYS & 56,64 & 62,25 & 59,31 & 5.009 \\
+        ANAT & 65,35 & 67,50 & 66,41 & 3.320 \\
+        ACTI & 49,05 & 47,80 & 48,42 & 2.596 \\
+        OBJC & 53,37 & 51,20 & 52,26 & 1.500 \\
+        PHEN & 45,49 & 43,38 & 44,41 & 1.314 \\
+        GENE & 52,20 & 52,16 & 52,18 & 1.135 \\
+        GEOG & 62,99 & 74,33 & 68,20 & 600 \\
+        UnknownGroup & 24,53 & 2,26 & 4,14 & 575 \\
+        DEVI & 44,90 & 42,33 & 43,58 & 489 \\
+        OCCU & 51,04 & 41,53 & 45,79 & 354 \\
+        ORGA & 44,89 & 43,41 & 44,13 & 182 \\
+        \hline
+    \end{tabular}
+    \caption{BiomedBERT \textit{GROUP} ereduaren emaitzak klaseka (test osoa, 42 hazia, \%). \textit{Micro} F1: 61,60; \textit{macro} F1: 54,07.}
+    \label{tab:perclass}
+\end{table}
+
+\begin{figure*}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/z2_confusion.pdf}
+  \caption{\textit{GROUP} ereduaren konfusio-matrizea (test osoa, 42 hazia, errenkadako \%). Mugak zuzen dituzten spanak eta guztiz galdutakoak (\texttt{missing}) bakarrik hartzen dira kontuan.}
+  \label{fig:confusion}
+\end{figure*}
