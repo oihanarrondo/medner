@@ -75,17 +75,21 @@ restarted after Colab disconnects.
 - **Seeds:** 42 by default. Z2 (G1, G2, G3) also uses seeds 1 and 2 (`_s1`, `_s2` runs) and reports mean ± sample std.
 - **Test set:** used once per system. `evaluate.evaluate_test` refuses to overwrite existing test metrics.
 - **LLM:** temperature 0, exact model id and revision in each run's `environment.json`, raw outputs in `llm_raw.jsonl`.
-- **Versions:** TODO (fill from `environment.json`, see `06_results`).
+- **Versions:**
 
 | Library | Version |
 |---|---|
-| python | TODO |
-| torch | TODO |
-| transformers | TODO |
-| datasets | TODO |
-| seqeval | TODO |
-| peft / bitsandbytes / trl | TODO |
+| python | 3.13.18 |
+| torch | 2.14.1+cpu, 2.14.1+cu130 |
+| transformers | 5.27.1 |
+| datasets | 5.2.0 |
+| seqeval | 1.2.2 |
+| peft | 0.22.0 |
+| bitsandbytes | 0.51.0 |
+| trl | 1.20.0 |
+| gpu_name | NVIDIA L4, Tesla T4 |
+| model_revision | aa8e72537993ba99e69dfaafa59ed015b17504d1 |
 
 ## AI use statement
 
-TODO: which tools were used and for what (code, writing, data generation).
+(See `ADIMEN_ARTIFIZIALA.md`)
