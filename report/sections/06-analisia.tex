@@ -7,10 +7,10 @@ irabazia bietan antzekoa da. Aldea hazien arteko desbideratzea (0,21) baino
 askoz handiagoa da, nahiz eta XLM-RoBERTak hazi bakarra izan.
 
 \begin{figure}[ht]
-  \centering
-  \includegraphics[width=0.9\columnwidth]{figures/z1_f1_subtokens.pdf}
-  \caption{\texttt{Dev}-eko F1, aipamenaren hitzek XLM-Rren tokenizatzailearekin batez beste sortzen dituzten azpi-tokenen arabera.}
-  \label{fig:f1subtoken}
+	\centering
+	\includegraphics[width=0.9\columnwidth]{figures/z1_f1_subtokens.pdf}
+	\caption{\texttt{Dev}-eko F1, aipamenaren hitzek XLM-Rren tokenizatzailearekin batez beste sortzen dituzten azpi-tokenen arabera.}
+	\label{fig:f1subtoken}
 \end{figure}
 
 \paragraph{Tokenizazioa.} XLM-Rk 1,46 azpi-token sortzen ditu hitzeko, eta
@@ -42,26 +42,26 @@ horien zati bat anotazioaren koherentziatik datorrela.
 \subsection{Z2: granularitatearen eragina}\label{sec:an-z2}
 
 \begin{table}[ht]
-    \centering
-    \small
-    \setlength{\tabcolsep}{4pt}
-    \begin{tabular}{l|r|r|r}
-        \hline
-        & \textbf{MED} & \textbf{GROUP} & \textbf{TYPE} \\
-        \hline
-        F1 & 72,42 & 61,73 & 55,91 \\
-        F1 kolapsatua & 72,42 & 72,38 & 72,19 \\
-        \quad desbideratzea & $\pm$ 0,21 & $\pm$ 0,22 & $\pm$ 0,03 \\
-        \hline
-        Muga & 13.288 & 7.320 & 5.464 \\
-        Mota & 0 & 7.193 & 10.876 \\
-        Muga eta mota & 0 & 5.182 & 6.856 \\
-        Galduak & 5.298 & 6.701 & 7.517 \\
-        Gehiegizkoak & 7.393 & 7.072 & 7.031 \\
-        \hline
-    \end{tabular}
-    \caption{Granularitatearen eragina test osoan. Goian, F1 bere etiketekin eta \textit{MED}era kolapsatuta; behean, errore kopuruak. Hiru haziren batez bestekoak.}
-    \label{tab:errors}
+	\centering
+	\small
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{l|r|r|r}
+		\hline
+		                    & \textbf{MED} & \textbf{GROUP} & \textbf{TYPE} \\
+		\hline
+		F1                  & 72,42        & 61,73          & 55,91         \\
+		F1 kolapsatua       & 72,42        & 72,38          & 72,19         \\
+		\quad desbideratzea & $\pm$ 0,21   & $\pm$ 0,22     & $\pm$ 0,03    \\
+		\hline
+		Muga                & 13.288       & 7.320          & 5.464         \\
+		Mota                & 0            & 7.193          & 10.876        \\
+		Muga eta mota       & 0            & 5.182          & 6.856         \\
+		Galduak             & 5.298        & 6.701          & 7.517         \\
+		Gehiegizkoak        & 7.393        & 7.072          & 7.031         \\
+		\hline
+	\end{tabular}
+	\caption{Granularitatearen eragina test osoan. Goian, F1 bere etiketekin eta \textit{MED}era kolapsatuta; behean, errore kopuruak. Hiru haziren batez bestekoak.}
+	\label{tab:errors}
 \end{table}
 
 \paragraph{Detekzioa ez da aldatzen.} \ref{tab:errors}.~taulan, iragarpenak
@@ -88,10 +88,10 @@ gutxiagorekin 76ko F1 du, seguruenik bere hitzak oso bereizgarriak direlako;
 esanahi komunik.
 
 \begin{figure}[ht]
-  \centering
-  \includegraphics[width=0.9\columnwidth]{figures/z2_long_tail.pdf}
-  \caption{\textit{TYPE} ereduaren klase bakoitzeko F1 (test, 42 hazia), \texttt{train}-eko aipamen kopuruaren arabera.}
-  \label{fig:longtail}
+	\centering
+	\includegraphics[width=0.9\columnwidth]{figures/z2_long_tail.pdf}
+	\caption{\textit{TYPE} ereduaren klase bakoitzeko F1 (test, 42 hazia), \texttt{train}-eko aipamen kopuruaren arabera.}
+	\label{fig:longtail}
 \end{figure}
 
 \paragraph{Konfusioak.} Gehien nahasten diren bikoteak
@@ -120,14 +120,16 @@ MedMentions-ek kontzeptu orokorrak ere etiketatzen ditu. Adibide bakar batek
 \textit{MED}eko F1 18,67tik 42,99ra igotzen du: adibideak ez du medikuntzarik
 irakasten, zer etiketatu behar den baizik.
 
-\paragraph{Antzeko shot-en onura.} \textit{MED} multzoan ez da alderik ikusten,
-adibidez, $k=5$ denean (49,74 eta 49,72). \textit{GROUP6}n, berriz, antzekoek
-ausazkoek baino 10,72 puntu gehiago lortzen dituzte (38,94 eta 28,22). Gure
-azalpena: klase bakarrarekin edozein adibidek erakusten du anotazioaren
-dentsitatea; sei talderekin, ordea, antzeko esaldiek termino berberak edo
-antzekoak erakusten dituzte dagokien taldearekin, eta baliteke ausazkoek talde
-guztiak ez estaltzea. Ausazko konfigurazioek adibide-lagin bakarra dute; beraz,
-ez dakigu lagin horren bariantza zenbatekoa den.
+\paragraph{Antzeko shot-en onura.} \textit{MED} aldea oso txikia da,
+tarte handiena $k=1$ denean (45,99, 42,99) gertatzen da eta txikiena
+$k=5$ denean (49,74 eta 49,72). \textit{GROUP6}n, berriz, antzekoek
+ausazkoek baino 10,72 puntu gehiago lortzen dituzte (38,94 eta
+28,22). Gure azalpena: klase bakarrarekin edozein adibidek erakusten
+du anotazioaren dentsitatea; sei talderekin, ordea, antzeko esaldiek
+termino berberak edo antzekoak erakusten dituzte dagokien
+taldearekin, eta baliteke ausazkoek talde guztiak ez estaltzea.
+Ausazko konfigurazioek adibide-lagin bakarra dute; beraz, ez dakigu
+lagin horren bariantza zenbatekoa den.
 
 \paragraph{Erroreak.} Konfigurazio onenaren erroreen \%38 galdutakoak dira
 (kodetzailean, \%30). Gehiegizkoen \%84k beste talde bateko urrezko aipamen bat

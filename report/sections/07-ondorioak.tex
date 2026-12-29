@@ -1,6 +1,6 @@
 \section{Ondorioak}\label{sec:ondorioak}
 
-Encoderrei dagokienez, domeinuko aurre-entrenamenduak abantaila nabaria ematen
+Kodetzaileei dagokienez, domeinuko aurre-entrenamenduak abantaila nabaria ematen
 du, bai estalduran bai doitasunan. Baina abantaila hori, nahiz eta abantailaren
 zati bat tokenizaziotik etor daitekeen, tokenizazioak bakarrik ez du azaltzen.
 Beste ildotik, granularitateak ez du detekzioa aldatzen; muga-erroreak finko
@@ -8,14 +8,15 @@ mantentzen dira eta mota-erroreak gehitzen zaizkie. Gainera adibide gutxietako
 klaseak ia ez dira ikasten.
 
 Promptingari dagokionez, adibideek batez ere corpusaren irizpideak erakusten dituzte eta
-antzeko adibideak motak bereizi behar direnean bakarrik laguntzen dutela dirudi.
-Encoderrekin alderatuta gainera askoz garestiagoak dira denboraren aldetik. Emaitza
-okerragoak izan ditugu eredu sortzaileekin encoderrekin baino, baina ezin dugu
-okerragoak direla ondorioztatu, izan ere, gure sistemari hobekuntza ugari egin zaitzake
+antzeko adibideek batez ere motak bereizi behar direnean laguntzen dutela dirudi.
+Kodetzaileekin alderatuta gainera askoz garestiagoak dira denboraren aldetik. Emaitza
+okerragoak izan ditugu eredu sortzaileekin kodetzaileekin baino, baina ezin dugu
+okerragoak direla ondorioztatu, izan ere, gure sistemari hobekuntza ugari egin dakizkioke
 (ikus \nameref{sec:future-work}).
 
-Sistema hibridoari dagokionez, arazo nagusia mota-esleipena izan da, benetako mugak
-izan harren kodetzailea baino puntuazio baxuagoa izan du. Esan bezala, sistema hobe zitekeen.
+Sistema hibridoari dagokionez, arazo nagusia mota-esleipena izan da, benetako
+mugak izan arren kodetzailea baino puntuazio baxuagoa izan du. Esan bezala,
+sistema hobetu zitekeen.
 
 Azkenik, eredu sortzailearen egokitzapena eredu kodetzailearekiko tartea
 nabarmen ixten du eta doitasuna da hobetzeko geratzen den eremu handienetako
@@ -31,6 +32,6 @@ taldeak beti baliozkoak. Horrek formatu-hutsegiteak kenduko lituzke (\%9,16
 zero-shot konfigurazioan), baina ez estaldura baxua, hori baita promptingaren
 arazo nagusia. Beste hobekuntzen artean, arrazonatzeko eredu batekin erantzun
 baino lehen hainbat token idazten uztea, enpirikoki ikusi da horrek emaitzak
-hobetzen dituela. Ez ditugu prompt ezberdinak probatu ezta hiperparametroen
+hobetzen dituela. LLMekin, ez ditugu prompt ezberdinak probatu ezta hiperparametroen
 bilaketa egin ere, prompt eta hiperparametro egokien bilaketa beste hobekuntza
 bat izan daiteke.
