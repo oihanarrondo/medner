@@ -1,37 +1,37 @@
 \section{Datuak}\label{sec:data}
 
-Proiektuak MedMentions \cite{medmentions} dataseta erabiltzen du,
-bere \textit{full} bertsioan. UMLS entitateekin anotatutako testu
-biomedikoen korpusa da, 4.392 laburpen ditu 61375 esaldietan banatuta (ikus
-\ref{tab:splits}. taula).
+Proiektuak MedMentions \citep{medmentions} corpusa erabiltzen du, bere
+\textit{full} bertsioan. UMLS kontzeptuekin anotatutako testu biomedikoen
+corpusa da: PubMed-eko 4.392 laburpen ditu, 61.375 esalditan banatuta. PubTator
+formatutik \citep{pubtator} BIOra bihurtu ditugu, eta \texttt{train}/\texttt{dev}/\texttt{test}
+zatiketa ofiziala erabili dugu (\ref{tab:splits}.~taula).
+
 \begin{table}[ht]
     \centering
-    \resizebox{\columnwidth}{!}{%
-        \begin{tabular}{l|r|r|r}
-            \hline
-            \textbf{Zatia} & \textbf{Laburpenak} & \textbf{Esaldiak} & \textbf{Aipamenak} \\
-            \hline
-            train & 2.635 & 36.980 & 210.632 \\
-            dev   & 878   & 12.093 & 70.936  \\
-            test  & 879   & 12.302 & 70.274  \\
-            \hline
-        \end{tabular}%
-    }
-  \caption{MedMentions corpuseko zatien banaketa.}
+    \small
+    \begin{tabular}{l|r|r|r}
+        \hline
+        \textbf{Zatia} & \textbf{Laburpenak} & \textbf{Esaldiak} & \textbf{Aipamenak} \\
+        \hline
+        train & 2.635 & 36.980 & 210.632 \\
+        dev   & 878   & 12.093 & 70.936  \\
+        test  & 879   & 12.302 & 70.274  \\
+        \hline
+    \end{tabular}
+  \caption{MedMentions corpusaren zatiketa.}
   \label{tab:splits}
 \end{table}
 
- 127 mota semantiko eta \texttt{UnknownType} daude,
- eta hauek 15 Taldeetan banatzen dira
- NML\footnote{\href{https://www.nlm.nih.gov/research/umls/knowledge_sources/semantic_network/SemGroups.txt}{NLM
- SemGroups}}-ren arabera. \texttt{UnknownType} ez dauka talderik
- mapatuta, ondorioz taldeetan sailkatzerakoan proiektu honetan
- \texttt{UNKN} talde berrira sortu da.
+UMLSk 127 mota semantiko ditu, NLMren
+SemGroups\footnote{\href{https://www.nlm.nih.gov/research/umls/knowledge_sources/semantic_network/SemGroups.txt}{NLM SemGroups}}
+fitxategiaren arabera 15 taldetan banatuta. Mota horietatik 125 agertzen dira
+corpusean, eta \texttt{UnknownType} gehitu behar zaie. Azken horrek ez du
+talderik; beraz, \texttt{UnknownGroup} talde berria sortu dugu harentzat.
+Mota anitzeko aipamenetan lehen mota bakarrik gordetzen da.
 
- Txostenaren zehar ainbat etiketa multzo aipatuko dira: \textit{MED} multzoa
- entitate bakarreko multzoa da, UMLS entitate guztiei etiketa hau jartzen
- zaie; \textit{TYPE} etiketa multzoa UMLS entitateen multzoa da;
- \textit{GROUP} multzoa NML-tik ateratako Taldeen mulutzoa da; eta
- \textit{GROUP6} NML-tik 6 talde aukeratuz eta gainontzekoak baztertuz sortu
- da, talde horiek \ref{ap:group6}. eranskinean ageri dira.
-
+Lau etiketa-multzo erabiltzen ditugu: \textit{MED} multzoan aipamen guztiek
+etiketa bera dute; \textit{GROUP} multzoan, 16 taldeetako bat;
+\textit{TYPE} multzoan, mota semantikoa (126 klase); eta \textit{GROUP6}
+multzoan sei talde bakarrik gordetzen dira (\ref{ap:group6}.~eranskina), eta
+gainerakoak \texttt{O} bihurtzen dira. Sei talde horiek aipamenen \%54,9
+dira; kanpoan geratzen da talde ugariena, CONC (kontzeptu eta ideia orokorrak).

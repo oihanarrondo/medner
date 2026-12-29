@@ -1,1 +1,20 @@
-\section{Erlazionatutako Lanak}\label{sec:related}
+\section{Erlazionatutako lanak}\label{sec:related}
+
+Lanaren abiapuntua ikasgaiko NER laborategia da, non \textit{transformer}
+kodetzaile bat token-sailkapenerako doitzen den, BIO etiketekin.
+\citet{biomedbert} lanak erakutsi zuen PubMed-eko testuekin hutsetik
+aurre-entrenatutako eredu batek hobeto funtzionatzen duela ataza biomedikoetan
+testu orokorretik abiatutakoak baino; hori da hemen egiaztatzen dugun lehen hipotesia.
+
+MedMentions \citep{medmentions} corpusak UMLS \citep{umls} ontologiako kontzeptuak
+etiketatzen ditu, ez entitate mota gutxi batzuk bakarrik.
+\citet{fraser} lanean, 0,90eko F1 lortu zuen sistemak i2b2 2010
+corpusean, baina 0,63koa MedMentions-en: corpusa bera da zaila. Mota
+semantikoen kopurua murrizteko, \citet{semgroups} lanak 15 talde proposatu zituen,
+hemen tarteko granularitate gisa erabiltzen ditugunak.
+
+Eredu sortzaileei dagokienez, GPT-NER \citep{gptner} lanak NER testu-sorkuntza
+gisa planteatzen du, eta antzekotasunez berreskuratutako adibideak erabiltzen ditu.
+UniversalNER \citep{universalner} lanak, berriz, eredu sortzaile txikiagoak
+doitzen ditu NERerako. Bi ideia horiek probatzen ditugu: adibideen hautaketa
+(\ref{sec:z3}.~atala) eta doikuntza (\ref{sec:qlora}.~atala).

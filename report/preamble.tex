@@ -31,13 +31,25 @@
 %additional package(s)
 \usepackage{graphicx}
 
+% Euskarazko izenak eta silaba-banaketa (Taula, Irudia, Laburpena, Erreferentziak...)
+% (eskuz definituta: babel-en 'basque' aukera ez dago TeX instalazio guztietan)
+\usepackage{etoolbox}
+\makeatletter
+\renewcommand{\tablename}{taula}
+\renewcommand{\figurename}{irudia}
+\renewcommand{\fnum@table}{\thetable.~\tablename}
+\renewcommand{\fnum@figure}{\thefigure.~\figurename}
+\AtBeginDocument{\renewcommand{\abstractname}{Laburpena}\patchcmd{\thebibliography}{References\@mkboth}{Erreferentziak\@mkboth}{}{}}
+\AtBeginDocument{\@ifundefined{l@basque}{}{\language\l@basque}}
+\makeatother
+
 % If the title and author information does not fit in the area allocated, uncomment the following
 %
 %\setlength\titlebox{<dim>}
 %
 % and set <dim> to something 5cm or larger.
 
-\title{Medical Named Entity Rercognition (NER)}
+\title{Osasun-arloko entitate izendunen etiketatzea MedMentions corpusean:\\ kodetzaileak eta eredu sortzaileak}
 
 \author{Oihan Arrondo Uribesalgo \\
   \texttt{oarrondo003@ikasle.ehu.eus}}

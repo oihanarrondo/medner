@@ -1,10 +1,24 @@
 \section{Sistema}\label{sec:sys}
 
-Txostenaren zehar bi encoder eta eredu sortzaile autoerregresibo bat
-erabiltzen dira. Encoderrak Roberta xlm \cite{roberta} eta BiomedBERT
-\cite{biomedbert} dira. Eredu autoerregresiboa Gwen 2 \cite{gwen2}
-da. Eredu sortzaileari 4 biteko kuantifikazioa aplikatzen zaio, QLoRA \cite{qlora} bitartez, memoria
-aurrezteko.
+\paragraph{Kodetzaileak.} Bi kodetzaile erabiltzen ditugu:
+XLM-RoBERTa \citep{roberta}, orokorra eta eleaniztuna, eta BiomedBERT
+\citep{biomedbert}, PubMed-eko laburpenekin entrenatua. Biak \textit{base}
+tamainakoak dira. Token-sailkapeneko geruza bat gehitzen diegu, eta hitz
+bakoitzaren lehen azpi-tokenak jasotzen du BIO etiketa.
 
-\ref{apx:ver}. eranskinean erabilitako liburutegiak eta bertsioak ageri dira.
+\paragraph{Eredu sortzailea.} Qwen2.5-3B-Instruct \citep{qwen25} eredu
+autoerregresiboa erabiltzen dugu, 4 bitetara kuantizatuta (NF4, \citealp{qlora})
+Colab-eko T4 GPU batean sartzeko. Esaldi bakoitzeko dei bat egiten dugu, eta
+\verb|[{"text": ..., "type": ...}]| formako JSON zerrenda bat eskatzen diogu.
+Promptak talde bakoitzaren izena, UMLS motak, guk idatzitako definizio labur bat
+eta \texttt{train}-eko bost aipamen ohiko ditu (ikus \ref{apx:prompt}.~eranskina).
+Tenperatura 0 da eta irteera gordin guztiak gordetzen dira.
 
+\paragraph{Irteeratik BIOra.} \texttt{llm\_to\_bio} funtzioak LLMak emandako
+testu bakoitza esaldiko tokenetan bilatzen du, maiuskulak eta zuriuneak kontuan
+hartu gabe, baina token-mugak errespetatuz. Aipamen bakoitzak libre dagoen lehen
+agerpena hartzen du. Testuan ez dagoena haluzinaziotzat jotzen da: baztertu eta
+zenbatu egiten da. JSONa hautsita badago, baliozko objektuak gordetzen dira, eta
+erantzuna formatu-hutsegite gisa zenbatzen da.
+
+Liburutegien bertsioak eta hiperparametroak \ref{apx:ver}.~eranskinean daude.
