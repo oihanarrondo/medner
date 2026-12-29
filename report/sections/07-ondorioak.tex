@@ -1,19 +1,27 @@
 \section{Ondorioak}\label{sec:ondorioak}
 
-\begin{itemize}
-  \setlength\itemsep{0pt}
-  \item Domeinuko aurre-entrenamenduak 2,42 puntu ematen ditu, doitasunean eta
-  estalduran antzera, eta tokenizazioak ez du bere kabuz azaltzen.
-  \item Granularitateak ez du detekzioa aldatzen: muga-erroreak finko mantentzen
-  dira eta mota-erroreak gehitzen zaizkie. 100 adibide baino gutxiagoko klaseak
-  ia ez dira ikasten.
-  \item Promptingean, adibideek corpusaren irizpideak erakusten dituzte. Antzeko
-  adibideek motak bereizi behar direnean bakarrik laguntzen dute.
-  \item Hibridoaren arazoa mota-esleipena da batez ere: muga perfektuekin ere kodetzailea
-  hobea da.
-  \item Egokitzapenak ixten du sortzailearen eta kodetzailearen arteko aldearen
-  zatirik handiena (\%83).
-\end{itemize}
+Encoderrei dagokienez, domeinuko aurre-entrenamenduak abantaila nabaria ematen
+du, bai estalduran bai doitasunan. Baina abantaila hori, nahiz eta abantailaren
+zati bat tokenizaziotik etor daitekeen, tokenizazioak bakarrik ez du azaltzen.
+Beste ildotik, granularitateak ez du detekzioa aldatzen; muga-erroreak finko
+mantentzen dira eta mota-erroreak gehitzen zaizkie. Gainera adibide gutxietako
+klaseak ia ez dira ikasten.
+
+Promptingari dagokionez, adibideek batez ere corpusaren irizpideak erakusten dituzte eta
+antzeko adibideak motak bereizi behar direnean bakarrik laguntzen dutela dirudi.
+Encoderrekin alderatuta gainera askoz garestiagoak dira denboraren aldetik. Emaitza
+okerragoak izan ditugu eredu sortzaileekin encoderrekin baino, baina ezin dugu
+okerragoak direla ondorioztatu, izan ere, gure sistemari hobekuntza ugari egin zaitzake
+(ikus \nameref{sec:future-work}).
+
+Sistema hibridoari dagokionez, arazo nagusia mota-esleipena izan da, benetako mugak
+izan harren kodetzailea baino puntuazio baxuagoa izan du. Esan bezala, sistema hobe zitekeen.
+
+Azkenik, eredu sortzailearen egokitzapena eredu kodetzailearekiko tartea
+nabarmen ixten du eta doitasuna da hobetzeko geratzen den eremu handienetako
+bat.
+
+\subsection*{Etorkizunerako Lana}\label{sec:future-work}
 
 Etorkizunerako, kodetzailea QLoRAren 4.000 esaldi berekin entrenatuko genuke,
 arkitekturaren eta datu kopuruaren eraginak bereizteko. Bestalde, JSON irteera
@@ -23,5 +31,6 @@ taldeak beti baliozkoak. Horrek formatu-hutsegiteak kenduko lituzke (\%9,16
 zero-shot konfigurazioan), baina ez estaldura baxua, hori baita promptingaren
 arazo nagusia. Beste hobekuntzen artean, arrazonatzeko eredu batekin erantzun
 baino lehen hainbat token idazten uztea, enpirikoki ikusi da horrek emaitzak
-hobetzen dituela. Ez ditugu prompt ezberdinak probatu, prompt egoki baten
-bilaketa beste hobekuntza bat izan daiteke.
+hobetzen dituela. Ez ditugu prompt ezberdinak probatu ezta hiperparametroen
+bilaketa egin ere, prompt eta hiperparametro egokien bilaketa beste hobekuntza
+bat izan daiteke.
