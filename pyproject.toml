@@ -10,7 +10,7 @@ dependencies = [
     # Pinned to Colab's versions so the lock only picks packages compatible with them.
     "torch==2.11.*",
     "numpy==2.1.*",
-    "pandas",       # TODO: pin to Colab's version (`!pip show pandas`); pandas 3 changed defaults
+    "pandas==2.2.*",       # TODO: pin to Colab's version (`!pip show pandas`); pandas 3 changed defaults
     "matplotlib",
     # Pinned from uv.lock and installed on Colab.
     "transformers",

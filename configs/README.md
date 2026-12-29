@@ -18,5 +18,3 @@ Same epochs and batch size for both Z1 models: the brief asks for the same
 search budget. Extra seeds (`_s1`, `_s2`) only where two systems are < 1 F1 apart.
 The extra seeds of G1, G2 and G3 have no YAML: `02_z2` derives them from the base
 config, changing only name, seed and notes (saved in each run's `config.yaml`).
-
-The examples below are templates: copy, rename, fill the TODOs.
