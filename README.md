@@ -48,24 +48,28 @@ keeps its own torch/numpy/pandas/matplotlib.
 ## How to run
 
 Every notebook runs on a Colab T4 from top to bottom. Click its badge to open
-the version on `main` in Colab. The repo is private, so two things are needed once:
+the version on `main` in Colab. The setup cell clones this repo.
 
-1. **To open the notebooks:** in Colab, File → Open notebook → GitHub, tick
-   *Include private repos* and authorize access to GitHub.
-2. **To run them:** add a GitHub token as the Colab secret `GITHUB_TOKEN`
-   (the setup cell uses it to clone the repo).
+The data and the saved runs are in this Google Drive folder:
+[medner](https://drive.google.com/drive/folders/1e9MpeB3PLlBm4G8pRrcxBgvoiiErJGVr?usp=drive_link).
+The notebooks look for them in `MyDrive/medner` of the account that runs them.
+To reuse the saved results, open the link and choose *Organize → Add shortcut →
+My Drive*, keeping the name `medner`. Without the folder, the notebooks download
+the data and train everything again, but the error notes shown in
+`02_z2_granularity.ipynb` exist only there. `06_results.ipynb` also writes to
+`medner/report/`, so it needs a copy of the folder that you can edit.
 
-Colab opens a copy: to keep edits, use File → Save a copy in GitHub.
+Colab opens a copy: to keep edits, use File → Save a copy in Drive.
 
 | Order | Notebook | Open | GPU | Approx. time | Needs |
 |---|---|---|---|---|---|
-| 1 | `00_data.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/00_data.ipynb) | no | 10min | n/a |
-| 2 | `01_z1_encoders.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/01_z1_encoders.ipynb) | T4 | 2h | 00 |
-| 3 | `02_z2_granularity.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/02_z2_granularity.ipynb) | T4 | 4h 15min | 01 |
-| 4 | `03_z3_prompting.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/03_z3_prompting.ipynb) | T4 | 14h | 01, 02 |
-| 5 | `04_exp_hybrid.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/04_exp_hybrid.ipynb) | T4 | 30min | 01, 02, 03 |
-| 6 | `05_exp_qlora.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/05_exp_qlora.ipynb) | T4 | 1h 30min | 03 |
-| 7 | `06_results.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihan-ehu/medner/blob/main/notebooks/06_results.ipynb) | no | 5 min | all |
+| 1 | `00_data.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/00_data.ipynb) | no | 10min | n/a |
+| 2 | `01_z1_encoders.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/01_z1_encoders.ipynb) | T4 | 2h | 00 |
+| 3 | `02_z2_granularity.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/02_z2_granularity.ipynb) | T4 | 4h 15min | 01 |
+| 4 | `03_z3_prompting.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/03_z3_prompting.ipynb) | T4 | 14h | 01, 02 |
+| 5 | `04_exp_hybrid.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/04_exp_hybrid.ipynb) | T4 | 30min | 01, 02, 03 |
+| 6 | `05_exp_qlora.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/05_exp_qlora.ipynb) | T4 | 1h 30min | 03 |
+| 7 | `06_results.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/oihanarrondo/medner/blob/main/notebooks/06_results.ipynb) | no | 5 min | all |
 
 Each run is skipped if its results already exist, so a notebook can be
 restarted after Colab disconnects.
